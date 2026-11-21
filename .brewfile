@@ -17,6 +17,8 @@ brew "yq"           # YAML processor
 
 # Development tools
 brew "git"
+brew "gh"           # GitHub CLI (agent-reach GitHub channel, AI skills)
+brew "shellcheck"   # lints the shell scripts, same as CI
 brew "nvm"
 brew "python@3.13"
 brew "poetry"
@@ -44,11 +46,6 @@ brew "mole" if OS.mac?       # macOS system maintenance CLI (macOS-only formula)
 
 # Fonts (macOS)
 cask "font-fira-code"
-cask "font-jetbrains-mono"
-cask "font-cascadia-code"
-cask "font-hack-nerd-font"
-cask "font-meslo-for-powerline"
-cask "font-meslo-lg"
 
 # Applications (macOS)
 cask "1password"

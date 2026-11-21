@@ -1,14 +1,9 @@
 #!/usr/bin/env bash
 
-# ============================================
-# Step 3 — optional extras
-# Secondary tools and perks, each independently selectable. Anything that
-# needs sudo/admin says so in its menu label and checks before running.
-# ============================================
+# Step 3 — optional extras, each independently selectable
 
-# Extras registry: "name:description" lines, platform-gated.
-# To add an extra: add a line here, a case in run_extra, and an extra_<name>
-# function below.
+# "name:description" lines. To add one: a line here, a case in run_extra,
+# and an extra_<name> function.
 extras_available() {
     echo "brew-upgrade:Upgrade Homebrew formulas — install.sh only installs; slow off the default prefix"
     if $IS_MACOS; then
@@ -30,8 +25,7 @@ run_extra() {
     esac
 }
 
-# Which extras need admin rights, so install_extras can authenticate before
-# the step starts. Keep in sync with the "(sudo)"/"admin" menu labels above.
+# Keep in sync with the "(sudo)"/"admin" menu labels above
 extra_needs_sudo() {
     case "$1" in
         macos-admin|motd) return 0 ;;
@@ -39,14 +33,8 @@ extra_needs_sudo() {
     esac
 }
 
-# Prime sudo for one extra. The startup prompt in confirm_sudo can have expired
-# by the time extras run — Step 1 alone takes minutes on a fresh machine — so
-# re-prime rather than assume the timestamp is still warm.
-ensure_extra_sudo() { ensure_sudo "$1"; }
-
-# Step driver. Authentication happens HERE, never inside an extra: run_step
-# sends the step's output to a file and paints a spinner over the terminal, so
-# a password prompt underneath it is invisible and reads as a hang.
+# Authenticate here, never inside an extra: the prompt is invisible under
+# run_step's spinner.
 install_extras() {
     local extras=() line available=()
     while IFS= read -r line; do available+=("$line"); done < <(extras_available)
@@ -65,7 +53,7 @@ install_extras() {
 
     local name
     for name in "${extras[@]}"; do
-        if extra_needs_sudo "$name" && ! ensure_extra_sudo "Extra: $name"; then
+        if extra_needs_sudo "$name" && ! ensure_sudo "Extra: $name"; then
             ui_skip "Extra: $name (needs admin rights)"
             continue
         fi
@@ -73,9 +61,7 @@ install_extras() {
     done
 }
 
-# Apply custom macOS application icons — needs write access to the app
-# bundles in /Applications (admin on managed Macs). The brew() wrapper in
-# .functions re-applies icons after upgrades once this has run.
+# The brew() wrapper in .functions re-applies icons after upgrades
 extra_icons() {
     if ! $IS_MACOS; then
         return
@@ -86,18 +72,13 @@ extra_icons() {
         return 0
     fi
 
-    # New casks land in ~/Applications (HOMEBREW_CASK_OPTS); apps installed by
-    # IT or before that setting existed still sit in /Applications.
     local vscodium="$HOME/Applications/VSCodium.app"
     [[ -d "$vscodium" ]] || vscodium="/Applications/VSCodium.app"
 
-    # Map: app path -> icon file in dotfiles
     local icon_pairs=(
         "$vscodium:$DOTFILES_ROOT/.vscodium/icon.icns"
     )
 
-    # Flag rather than an early return: one unwritable bundle on a managed Mac
-    # must not cost every app after it in the list
     local failed=0
     for pair in "${icon_pairs[@]}"; do
         local app="${pair%:*}"
@@ -115,7 +96,6 @@ extra_icons() {
     return $failed
 }
 
-# System-level macOS defaults — NEEDS ADMIN (sudo defaults write)
 extra_macos_admin() {
     if ! $IS_MACOS; then
         return
@@ -124,7 +104,6 @@ extra_macos_admin() {
     apply_macos_defaults true
 }
 
-# Install custom MOTD scripts (Linux only) — NEEDS SUDO (/etc/update-motd.d)
 extra_motd() {
     if ! $IS_LINUX; then
         return
@@ -136,7 +115,7 @@ extra_motd() {
         return 0
     fi
 
-    # Disable default Ubuntu MOTD scripts that conflict with custom ones
+    # Default Ubuntu scripts that conflict with ours
     local disable_scripts=("00-header" "10-help-text" "50-landscape-sysinfo" "50-motd-news")
     for script in "${disable_scripts[@]}"; do
         if [[ -x "/etc/update-motd.d/$script" ]]; then
@@ -145,7 +124,6 @@ extra_motd() {
         fi
     done
 
-    # Copy custom MOTD scripts
     for script in "$motd_dir"/*; do
         local name
         name="$(basename "$script")"
@@ -158,10 +136,6 @@ extra_motd() {
     success "Custom MOTD scripts installed"
 }
 
-# Upgrade what the Brewfile pins. Split out of Step 1 deliberately: with
-# Homebrew outside its default prefix, an upgrade of gnupg/python/openssl is a
-# source build, so it must be something you choose — not a toll every re-run
-# of install.sh pays on whatever moved upstream that week.
 extra_brew_upgrade() {
     if ! ensure_brew_path; then
         ui_skip "Homebrew not installed — nothing to upgrade"
@@ -176,12 +150,7 @@ extra_brew_upgrade() {
 
     export HOMEBREW_NO_ENV_HINTS=1   # keep the spinner showing real progress
     log "Upgrading Brewfile formulas (this compiles anything without a bottle for $HOMEBREW_PREFIX)..."
-    # Formulas only, both platforms. Casks with receipts under /Applications
-    # need admin to replace, and this runs inside run_step where sudo's prompt
-    # is invisible under the spinner — it reads as a hang, then loops on
-    # "Sorry, try again". Nothing upgrades casks now (Step 1 is --no-upgrade):
-    # the GUI apps here self-update, and `brew upgrade --cask <name>` outside
-    # the spinner is the escape hatch for any that don't.
+    # Formulas only: cask upgrades can need sudo, whose prompt is invisible under the spinner
     grep -v '^cask[[:space:]]' "$file" | brew bundle install --upgrade --file=- || return 1
 
     hash -r

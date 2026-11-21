@@ -1,48 +1,34 @@
 # SSH Agent Management
 
-# Function to start ssh-agent if not running
+# Start ssh-agent if none is reachable, and load keys into an empty one
 start_ssh_agent() {
     local ssh_env="$HOME/.ssh/agent.env"
 
-    # Source existing agent environment if it exists
     if [[ -f "$ssh_env" ]]; then
         source "$ssh_env" > /dev/null
     fi
 
-    # Check if agent is running: ssh-add exits 2 when no agent is reachable,
-    # 1 when the agent runs but holds no identities — only start on 2, or
-    # every shell spawns a fresh agent when no keys get added (process leak)
+    # ssh-add exits 2 when no agent is reachable, 1 when it holds no keys.
+    # Start a new agent only on 2.
     ssh-add -l &> /dev/null
     local agent_status=$?
 
     if [[ $agent_status -eq 2 ]]; then
-        # Start new agent
         echo "Starting new SSH agent..."
         ssh-agent > "$ssh_env"
         chmod 600 "$ssh_env"
         source "$ssh_env" > /dev/null
 
-        # Add keys if they exist
         add_ssh_keys
     elif [[ $agent_status -eq 1 ]]; then
-        # Agent is up but holds nothing. Keys do not survive a reboot, so this
-        # is the normal state of the first shell after one, and doing nothing
-        # here leaves every git push failing as "Permission denied (publickey)"
-        # with no sign that no key was ever offered.
         add_ssh_keys
     fi
 }
 
-# Function to add SSH keys
+# Load every private key (a file with a matching .pub) in ~/.ssh and one level down
 add_ssh_keys() {
     local key keys_added=0
 
-    # Discover keys rather than list them: a hardcoded list silently loads
-    # nothing on a machine that names its keys differently, and an agent with
-    # no identities fails as "Permission denied (publickey)" with no hint that
-    # the key was never offered. A private key is a file with a matching .pub
-    # beside it, which excludes config, known_hosts, agent.env and the .pub
-    # files themselves. One level down is searched too (~/.ssh/work/gitlab).
     for key in "$HOME"/.ssh/*(.N) "$HOME"/.ssh/*/*(.N); do
         [[ -f "$key.pub" ]] || continue
         ssh-add -q "$key" 2>/dev/null && ((keys_added++))
@@ -55,10 +41,8 @@ add_ssh_keys() {
 
 start_ssh_agent
 
-# Alias to list loaded SSH keys
 alias ssh-list="ssh-add -l"
 
-# Function to reload SSH keys
 ssh-reload() {
     ssh-add -D
     add_ssh_keys

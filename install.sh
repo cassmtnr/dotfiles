@@ -1,21 +1,8 @@
 #!/usr/bin/env bash
 
-# ============================================
-# Dotfiles setup — four steps
-#   1. Install software        (shell, dev toolchain, apps from .brewfile)
-#   2. Apply personal config   (symlinks, defaults — always user-level)
-#   3. Optional extras         (sudo/admin needs are labeled explicitly)
-#   4. AI tools                (Claude Code / Codex / agent-reach — opt-in)
-#
-# Steps 3 and 4 are checkbox menus with nothing pre-selected, and are skipped
-# without a terminal — so a plain/non-interactive install sets up NO extras
-# and NO AI.
-#
-# Every choice is an interactive menu; the only flag is --verbose (full
-# command output instead of one status line per step).
-# ============================================
+# Dotfiles setup in four steps; see show_help.
 
-set -euo pipefail  # Exit on error, undefined variable, or pipe failure
+set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
 source "$DOTFILES_ROOT/lib/ui.sh"
@@ -24,10 +11,7 @@ source "$DOTFILES_ROOT/lib/configure.sh"
 source "$DOTFILES_ROOT/lib/extras.sh"
 source "$DOTFILES_ROOT/lib/ai.sh"
 
-# RUN_SUDO: whether steps that need administrative privileges run at all.
-# Default by platform: Linux (servers, we have root) uses sudo; macOS and
-# anything else (laptops, often managed without admin rights) does not.
-# Confirmed interactively; auto-disabled if the sudo prompt fails.
+# Whether admin steps run. Default: yes on Linux, no on macOS; confirm_sudo asks.
 if $IS_LINUX; then
     RUN_SUDO=true
 else
@@ -60,8 +44,6 @@ EOF
 }
 
 parse_args() {
-    # Loop, not a single case: with more than one flag advertised, `case "$1"`
-    # silently ignored everything after the first argument.
     # VERBOSE is consumed by lib/ui.sh (run_step)
     # shellcheck disable=SC2034
     while [[ $# -gt 0 ]]; do
@@ -74,8 +56,7 @@ parse_args() {
     done
 }
 
-# Confirm whether privileged steps may run (platform default), then prime
-# sudo; degrade to user-level mode if the prompt fails
+# Ask whether admin steps may run, then prime sudo; fall back to user-level on failure
 confirm_sudo() {
     local def="n"
     $RUN_SUDO && def="y"
@@ -113,8 +94,7 @@ check_prerequisites() {
     success "Prerequisites check passed"
 }
 
-# $1: the run's exit status — a nonzero run must not exec into zsh, because
-# exec replaces the process and throws that status away
+# $1: the run's exit status. Only a clean run execs into zsh, since exec drops the status.
 post_install() {
     local status="${1:-0}"
     echo
@@ -137,7 +117,6 @@ post_install() {
         echo "  Finish with: claude auth login && ./install.sh"
     fi
 
-    # Switch to zsh if not already running it (interactive, clean runs only)
     if [[ "$status" -eq 0 && -t 0 && "$SHELL" != *"zsh"* ]] && command -v zsh &> /dev/null; then
         log "Switching to zsh..."
         exec zsh -l
@@ -159,11 +138,7 @@ main() {
     run_step "System dependencies (zsh, git, curl, build tools)" install_deps
     run_step "Homebrew (package manager)"                        install_homebrew
     run_step "Oh My Zsh (shell framework)"                       install_oh_my_zsh
-    # Outside run_step: once the step starts its output is captured behind a
-    # spinner, and a heads-up printed there would scroll past unseen.
-    # No sudo priming needed — install_packages passes --no-upgrade, so Step 1
-    # only ever installs, and new casks go to ~/Applications
-    # (HOMEBREW_CASK_OPTS, set in ensure_brew_path).
+    # Outside run_step so the warning stays visible
     warn_about_source_builds
     run_step "Apps and CLI tools from .brewfile"                 install_packages
     run_step "Node.js via NVM"                                   setup_nodejs
@@ -180,7 +155,7 @@ main() {
     ui_header "Step 4/4 — AI tools"
     install_ai_tools
 
-    # Failed steps must fail the run (CI, scripts) — but after post_install
+    # Failed steps fail the run, after post_install
     local status=0
     ui_summary || status=1
     post_install "$status"

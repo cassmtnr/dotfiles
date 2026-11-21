@@ -13,8 +13,9 @@ space to toggle, enter to confirm):
 2. **Apply personal configuration** — symlinks, user-level defaults (always runs)
 3. **Extras** — optional perks in a checkbox menu; anything that needs
    sudo/admin says so in its label
-4. **AI tools** — optional checkbox menu (`claude-code` — Claude Code + Codex
-   config, `agent-reach`, `claude-plugins`); see [AI setup](#ai-setup)
+4. **AI tools** — optional checkbox menu (`claude-code`, `agent-reach`,
+   `claude-plugins`); any pick also links the Claude Code + Codex config. See
+   [AI setup](#ai-setup)
 
 ```bash
 git clone https://github.com/cassmtnr/dotfiles.git ~/dotfiles
@@ -41,7 +42,7 @@ works on a fresh machine, offline, with nothing installed.
 
 Steps 3 and 4 have nothing pre-selected and are skipped without a terminal, so
 a plain or non-interactive run (piped over SSH, CI) installs **no extras and no
-AI**, never prompts, and records failures in the summary instead of stopping.
+AI**, shows no menus (Linux may still ask for the sudo password), and records failures in the summary instead of stopping.
 Use `ssh -t host` to get the menus remotely.
 
 Idempotent — re-run anytime to add extras or AI tools; an aborted run resumes
@@ -130,7 +131,6 @@ dotfiles/
 ├── .motd/                     # Message of the Day scripts (Linux/VPS)
 ├── index.html                 # GitHub Pages shell (renders this README)
 ├── .github/workflows/ci.yml   # CI: shellcheck + install on macOS/Ubuntu
-├── docs/superpowers/plans/    # Design docs
 ├── CHANGELOG.md               # Notable changes
 ├── TODO.md                    # Deferred work
 └── log.md                     # Append-only project log
@@ -184,8 +184,8 @@ nothing pre-selected and skipped without a terminal, so a plain or
 non-interactive install sets up none of it. Re-run `./install.sh` and select
 what you want in the AI step:
 
-- **`claude-code`** — links AI config into `~/.claude/` and `~/.codex/` and
-  installs Claude Code (plus Gemini on Linux)
+- **`claude-code`** — installs Claude Code (plus Gemini on Linux). Any pick
+  here also links the AI config into `~/.claude/` and `~/.codex/`
 - **`agent-reach`** — internet access channels for AI CLIs
 - **`claude-plugins`** — Claude Code plugins (needs a logged-in CLI)
 
@@ -196,14 +196,6 @@ The configuration itself lives in a separate private repo,
 clone it and skips cleanly when it can't, so an install without access to it
 still finishes. That repo's README covers the instructions file, skills,
 Agent Reach channels and the plugin list.
-
-**Migrating a machine that predates the split.** Pulling the split deletes the
-tracked files under `.ai/` but leaves everything that was gitignored, so `.ai/`
-stays behind holding no repo and step 4 tells you to move it aside. Run
-`mv .ai ~/.ai.bak`, then `./install.sh`. Afterwards copy back what only lived
-there: `codex/config.toml`, and any skills the machine installed into
-`common/skills/` as symlinks. The backup goes outside the repo because a
-backup left in this directory is untracked, and `git clean -fd` deletes it.
 
 **Two ways this repo can empty the clone.** Git does not know `.ai/` holds
 another repo, so ordinary operations here reach inside it.
@@ -223,7 +215,7 @@ Neither loses anything, since `ai-config` holds it all. Recover the first with
 
 - **Critical**: filesystem destruction, disk operations, fork bombs, git history rewriting
 - **High** (default): git write ops, elevated privileges, secrets exposure, publishing/deployment, database ops
-- **Strict**: cautionary patterns (`git checkout .`, `docker prune`)
+- **Strict**: cautionary patterns (`docker system/image prune`)
 
 ## VSCodium
 

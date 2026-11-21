@@ -1,6 +1,4 @@
-# ===============================================
-# .zshrc - Interactive shell configuration
-# ===============================================
+# .zshrc - interactive shell configuration
 
 # Performance profiling (uncomment to debug slow startup)
 # zmodload zsh/zprof
@@ -8,9 +6,7 @@
 # Oh My Zsh configuration (must come before sourcing oh-my-zsh)
 ZSH_THEME=""  # Disabled — Starship handles the prompt
 ZSH_DISABLE_COMPFIX="true"
-UPDATE_ZSH_DAYS=30
 DISABLE_AUTO_UPDATE="true"
-ENABLE_CORRECTION="false"
 COMPLETION_WAITING_DOTS="true"
 DISABLE_UNTRACKED_FILES_DIRTY="true"  # Speed up git status in large repos
 
@@ -21,11 +17,9 @@ plugins=(
     kubectl
 )
 
-# Source modular configuration files
 DOTFILES_ROOT="${DOTFILES_ROOT:-$HOME/dotfiles}"
 
-# Set up completion paths BEFORE Oh My Zsh (which calls compinit internally).
-# fpath entries must be in place before compinit scans them.
+# fpath must be set before Oh My Zsh runs compinit
 fpath=(
     $HOME/.zsh/completions(N)
     $HOME/.docker/completions(N)
@@ -95,8 +89,7 @@ bindkey -e  # Use emacs key bindings
 bindkey '^[[A' history-search-backward
 bindkey '^[[B' history-search-forward
 
-# Claude Code wrapper — reset kitty keyboard protocol on exit
-# Prevents leftover escape sequences (e.g. '9;5u' on Ctrl+C)
+# Reset the kitty keyboard protocol after claude exits (stray '9;5u' on Ctrl+C)
 claude() {
     command claude "$@"
     local exit_code=$?

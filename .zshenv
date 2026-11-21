@@ -1,5 +1,4 @@
-# .zshenv - Environment variables (loaded for all shells)
-# This file is sourced on all invocations of the shell
+# .zshenv - environment for every zsh invocation
 
 # XDG Base Directory Specification
 export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -32,22 +31,14 @@ elif [[ -f "$HOME/.homebrew/bin/brew" ]]; then
     export HOMEBREW_PREFIX="$HOME/.homebrew"
 fi
 
-# Path construction
-
-# Keep Homebrew cask installs user-owned on macOS. Cask's appdir default is a
-# flat /Applications regardless of HOMEBREW_PREFIX — a user-level prefix does
-# NOT imply user-level apps — so without this, casks land in /Applications and
-# ask for admin. Mirrored in ensure_brew_path (lib/common.sh) for install.sh,
-# which runs under bash and never sources this file.
+# User-owned cask installs. Keep in sync with ensure_brew_path in lib/common.sh.
 if [[ "$OSTYPE" == "darwin"* ]]; then
     export HOMEBREW_CASK_OPTS="${HOMEBREW_CASK_OPTS:---appdir=$HOME/Applications --fontdir=$HOME/Library/Fonts}"
 fi
 
-# :-/opt/homebrew fallback: with HOMEBREW_PREFIX unset, $HOMEBREW_PREFIX/bin
-# would expand to literal /bin and front-load it ahead of ~/.local/bin
-# brew before /usr/local/bin: stale Intel binaries must not shadow ARM brew
-# no (N) on ~/.local/bin: install.sh creates it after the shell starts —
-# the entry must survive shells opened before the directory exists
+# :-/opt/homebrew keeps an unset prefix from expanding to /bin.
+# Brew before /usr/local/bin so stale Intel binaries can't shadow it.
+# No (N) on ~/.local/bin: it may be created after the shell starts.
 typeset -U path
 path=(
     ${HOMEBREW_PREFIX:-/opt/homebrew}/bin(N)
@@ -57,13 +48,8 @@ path=(
     $path
 )
 
-# nvm's default-version bin. `npm install -g` puts its binaries here (claude,
-# gemini on Linux), and nothing else reaches them: sourcing nvm.sh leaves
-# `nvm current` at "system" on both platforms, so the directory never joins
-# PATH and every global install looks like it failed. Read the alias file
-# rather than sourcing nvm — one read per shell instead of an `nvm use`.
-# Appended, so it cannot shadow brew. (N) drops it when the alias names a
-# version that is not installed, or points at another alias.
+# nvm's default-version bin, where `npm install -g` binaries land. Read the
+# alias file instead of running `nvm use`; appended so it can't shadow brew.
 if [[ -r "$NVM_DIR/alias/default" ]]; then
     _nvm_default="$(<"$NVM_DIR/alias/default")"
     path=($path $NVM_DIR/versions/node/v${_nvm_default#v}/bin(N))

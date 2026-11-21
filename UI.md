@@ -14,12 +14,12 @@ Step 1/4 — install software
     ╶─ last 15 lines ─╴
     curl: (7) Failed to connect
     ╶─────────────────╴
-[WARNING] full output kept at: /tmp/tmp.k3Ndu1
+[WARNING] full output kept at: /tmp/ui-step.k3Ndu1
 
 "Node.js via NVM" failed — what now?
-  1) Try again
+  1) Try again (fix the problem in another terminal first if needed)
   2) Skip this step and continue
-  3) Stop the installer
+  3) Stop here
 [?] choice [1]
 ```
 
@@ -266,7 +266,7 @@ Set these before or after sourcing.
 | `UI_BLACK` `UI_RED` `UI_GREEN` `UI_YELLOW` `UI_BLUE` `UI_MAGENTA` `UI_CYAN` `UI_WHITE` | ANSI SGR | Palette, for your own output as well as the library's |
 | `UI_BOLD` `UI_DIM` `UI_UNDERLINE` `UI_REVERSE` `UI_NC` | ANSI SGR | Attributes; `UI_NC` resets |
 | `UI_GLYPH_OK` `UI_GLYPH_FAIL` `UI_GLYPH_SKIP` `UI_GLYPH_RULE` `UI_GLYPH_BULLET` | `✓ ✗ − ─ ·` | Status glyphs, ASCII outside a UTF-8 locale |
-| `NO_COLOR` | unset | Set to anything to disable colour ([no-color.org](https://no-color.org)) |
+| `NO_COLOR` | unset | Set to anything before sourcing to disable colour ([no-color.org](https://no-color.org)) |
 
 The palette comes from a single table in `ui.sh`, so adding a colour is one
 line and the no-colour path needs no edit. Set any of them before sourcing to
@@ -279,9 +279,6 @@ printf '%sdeploying%s\n' "$UI_CYAN" "$UI_NC"
 Colour is dropped automatically when stderr is not a terminal, and the glyphs
 fall back to ASCII (`+ x - -  :`) when the locale is not UTF-8, so the output
 stays readable in a `LANG=C` shell and free of escape codes in a CI log.
-
-Colour is also dropped automatically when stderr is not a terminal, so
-redirected logs and CI output stay free of escape codes.
 
 ```bash
 ./setup.sh --verbose      # if you wire the flag
@@ -311,6 +308,10 @@ Bash 3.2 or newer, which means it works on macOS's stock `/bin/bash` without
 installing anything. No bash 4 constructs (`mapfile`, associative arrays,
 `${var,,}`).
 
+No external UI tool either. Vendored `gum` binaries were tried and removed
+before any commit: their menus looked nearly identical to the pure-bash ones,
+which did not justify ~30 MB of binaries and a per-platform update path.
+
 Shells out to: `stty`, `mktemp`, `tail`, `sed`, `tee`, `cut`, `tr`, `sleep`,
 `kill`. All present on macOS and any normal Linux.
 
@@ -328,7 +329,7 @@ Shells out to: `stty`, `mktemp`, `tail`, `sed`, `tee`, `cut`, `tr`, `sleep`,
   use that name, so an existing `VERBOSE=true` keeps working.
 
 Your own `log`, `warning`, and `error` functions are untouched. `ui.sh` uses
-private `_ui_log` and `_ui_warn` internally.
+a private `_ui_warn` internally.
 
 ## Working example
 
@@ -394,4 +395,4 @@ the wrong way round.
 
 ## Licence
 
-MIT, same as the repository it lives in.
+CC0 1.0 Universal, same as the repository it lives in.

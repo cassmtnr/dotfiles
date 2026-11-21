@@ -4,25 +4,17 @@ echo "========================================="
 echo "Starting MacOS Settings"
 echo "========================================="
 
-# Record failing commands instead of aborting on the first one; the summary
-# at the end lists them and the exit status lets the caller
-# (apply_macos_defaults) warn. ||-guarded lines (e.g. killall ... || true) are not counted.
-# No $LINENO: macOS system bash 3.2 reports 0 inside ERR traps.
+# Collect failures for the summary at the end. ||-guarded lines are not counted.
+# No $LINENO: bash 3.2 reports 0 inside ERR traps.
 FAILED_ITEMS=()
 trap 'FAILED_ITEMS+=("$BASH_COMMAND")' ERR
 
-# Close any open System Settings panes, to prevent them from overriding
-# settings we're about to change
+# An open System Settings can override the writes below
 osascript -e 'tell application "System Settings" to quit' 2>/dev/null || true
 
-# Check if we need administrative privileges for system configuration.
-# RUN_SUDO comes from install.sh (--sudo/--no-sudo); when run standalone this
-# is a macOS-only script, so it defaults to no-sudo — admin-only settings are
-# skipped. Run with RUN_SUDO=true to apply them.
+# RUN_SUDO comes from install.sh; standalone, set RUN_SUDO=true for admin-only settings
 if ${RUN_SUDO:-false} && ! sudo -n true 2>/dev/null; then
     echo "Administrative privileges required for MacOS configuration."
-    # Degrade to no-sudo instead of counting the failure and letting every
-    # later sudo line re-prompt (same pattern as install.sh's welcome step)
     sudo -v || RUN_SUDO=false
 fi
 
@@ -76,11 +68,8 @@ defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking -bool
 defaults -currentHost write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
 defaults write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
 
-# Trackpad: map bottom right corner to right-click
-# (all six lines captured live while flipping the setting in System
-# Settings: corner mode = CornerSecondaryClick 2 + RightClick false in
-# BOTH trackpad domains, cornerClickBehavior 1, enableSecondaryClick 0 —
-# enableSecondaryClick=true would mean the two-finger mode instead)
+# Trackpad: map bottom right corner to right-click (all six lines are needed;
+# enableSecondaryClick=true would mean two-finger click instead)
 defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad TrackpadCornerSecondaryClick -int 2
 defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad TrackpadRightClick -bool false
 defaults write com.apple.AppleMultitouchTrackpad TrackpadCornerSecondaryClick -int 2
@@ -105,10 +94,7 @@ defaults write NSGlobalDomain NSAutomaticSpellingCorrectionEnabled -bool false
 # Screen                                                                      #
 ###############################################################################
 
-# Save screenshots to the Screenshots folder. screencapture doesn't create
-# missing target folders, so don't point it at a path mkdir couldn't create;
-# the manual append is needed because non-final && / if-condition commands
-# are exempt from the ERR trap
+# Save screenshots to ~/Screenshots. Manual append: if-conditions skip the ERR trap.
 if mkdir -p "$HOME/Screenshots"; then
     defaults write com.apple.screencapture location -string "$HOME/Screenshots"
 else
@@ -136,8 +122,7 @@ defaults write com.apple.finder DisableAllAnimations -bool true
 defaults write com.apple.finder NewWindowTarget -string "PfLo"
 defaults write com.apple.finder NewWindowTargetPath -string "file://${HOME}/"
 
-# Show icons for servers, and removable media on the desktop
-# (value adopted from the configured machine, 2026-07)
+# Show icons for servers on the desktop; hide removable media
 defaults write com.apple.finder ShowMountedServersOnDesktop -bool true
 defaults write com.apple.finder ShowRemovableMediaOnDesktop -bool false
 
@@ -196,11 +181,7 @@ defaults write com.apple.finder FXPreferredViewStyle -string "icnv"
 # Hide "Recent Tags" from the sidebar
 defaults write com.apple.finder ShowRecentTags -bool false
 
-# Icon-view template (Finder ⌘J → "Use as Defaults"): 64px icons, grid 54,
-# text 12, sort by name, item info + icon previews shown. Nested dict, so
-# PlistBuddy instead of `defaults write`; Set fails on a fresh plist that
-# lacks the key, then Add creates it. Per-folder overrides live in each
-# folder's .DS_Store and cannot be captured.
+# Icon-view defaults (Finder ⌘J). Nested dict, so PlistBuddy: Set, else Add.
 finder_plist="$HOME/Library/Preferences/com.apple.finder.plist"
 for entry in "arrangeBy string name" "gridSpacing real 54" \
              "iconSize real 64" "textSize real 12" \
@@ -270,9 +251,7 @@ defaults write com.apple.ActivityMonitor OpenMainWindow -bool true
 # Visualize CPU usage in the Activity Monitor Dock icon
 defaults write com.apple.ActivityMonitor IconType -int 5
 
-# Show all processes in Activity Monitor
-# (100 = All Processes — the old value 0 wasn't a valid category;
-# adopted from the configured machine, 2026-07)
+# Show all processes in Activity Monitor (100 = All Processes)
 defaults write com.apple.ActivityMonitor ShowCategory -int 100
 
 # Sort Activity Monitor results by CPU usage
@@ -321,8 +300,7 @@ for app in "Activity Monitor" \
     "SystemUIServer" \
     "Terminal"
     do
-    # || true: killall exits 1 when the app isn't running — not a failure
-    # worth recording in FAILED_ITEMS
+    # killall exits 1 when the app isn't running
     killall "${app}" > /dev/null 2>&1 || true
 done
 echo "MacOS defaults done. Some changes require a logout/restart to take effect."

@@ -1,11 +1,7 @@
 #!/usr/bin/env bash
 
-# Pull the dotfiles repo, then the .ai config repo on main.
-# Replaces the old update.sh: symlink/extension/package refresh lives in
-# install.sh (steps 1-2), so updating is pull here, then ./install.sh when
-# symlinks or packages changed. Safe to re-run: a dirty tree is skipped
-# instead of touched, and --ff-only means a diverged branch stops with an
-# error instead of auto-merging.
+# Pull the dotfiles repo, then the .ai config repo on main. Run ./install.sh
+# afterwards when symlinks or packages changed.
 
 set -uo pipefail
 
@@ -27,7 +23,6 @@ pull_repo() {
     if [[ "$checkout_main" == "yes" ]]; then
         git -C "$dir" checkout -q main || { echo "!! $name: checkout main failed"; failed=1; return 0; }
     elif [[ "$(git -C "$dir" branch --show-current)" != "main" ]]; then
-        # Not switching under you: pull updates the branch you're on
         echo "-- $name: on branch $(git -C "$dir" branch --show-current), not main"
     fi
     if git -C "$dir" pull --ff-only; then

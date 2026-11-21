@@ -1,12 +1,8 @@
 #!/usr/bin/env bash
 
-# ============================================
-# Step 1 — install software (shell, dev toolchain, apps)
-# Packages come from .brewfile (casks skipped on Linux). No AI tooling —
-# that is step 4 (lib/ai.sh). Callers set RUN_SUDO before these run.
-# ============================================
+# Step 1 — install software from .brewfile (casks skipped on Linux).
+# Callers set RUN_SUDO before these run.
 
-# Install system dependencies
 install_deps() {
     log "Checking system dependencies..."
 
@@ -35,10 +31,8 @@ install_deps() {
 
     log "Installing: ${missing[*]}"
     if $IS_MACOS; then
-        # xcode-select exits 1 when the Command Line Tools are already present
-        # or an install is already running, so a nonzero status here is not a
-        # failure worth retrying. It also returns as soon as the GUI dialog
-        # opens, which is why this cannot claim the tools are installed.
+        # xcode-select exits 1 when the tools are present or installing, and
+        # returns 0 as soon as the GUI dialog opens
         if xcode-select --install 2> /dev/null; then
             ui_warn "Command Line Tools install started in a separate window — finish it, then re-run"
         else
@@ -53,15 +47,10 @@ install_deps() {
     success "System dependencies installed"
 }
 
-# Install Homebrew. Two paths:
-#   - With admin: the official installer → /opt/homebrew (macOS) or
-#     /home/linuxbrew/.linuxbrew (Linux). Uses precompiled "bottles" (fast).
-#   - Without admin: untar into ~/.homebrew — fully user-level, no sudo, but
-#     that prefix has no bottles, so packages build from source (slower).
-# Either way brew itself runs user-level afterward.
+# With admin: official installer (bottles). Without: untar into ~/.homebrew,
+# where most bottles don't relocate, so many packages build from source.
 install_homebrew() {
-    # brew --version proves the install actually works — a half-extracted
-    # ~/.homebrew can pass ensure_brew_path and turn a retry into a false ✓
+    # brew --version catches a half-extracted ~/.homebrew
     if ensure_brew_path && brew --version &> /dev/null; then
         ui_skip "Homebrew already installed"
         return 0
@@ -69,24 +58,21 @@ install_homebrew() {
 
     if $RUN_SUDO; then
         log "Installing Homebrew (official installer)..."
-        # Download first: `bash -c "$(curl ...)"` with a failed curl runs an
-        # empty script and reports false success
+        # Download first: `bash -c "$(curl ...)"` runs an empty script if curl fails
         local installer
         if ! installer="$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"; then
             error "Could not download the Homebrew installer"
             return 1
         fi
-        # Homebrew installation script handles its own sudo requests
         if ! NONINTERACTIVE=1 /bin/bash -c "$installer"; then
             error "Homebrew installation failed"
             return 1
         fi
     else
         log "Installing Homebrew into ~/.homebrew (user-level, no admin)..."
-        warning "This prefix has no precompiled bottles — packages build from source (slower)"
+        warning "Most bottles don't relocate to this prefix — many packages build from source (slower)"
         mkdir -p "$HOME/.homebrew" || { error "Could not create ~/.homebrew"; return 1; }
-        # Untar the brew repo straight into the prefix (official "untar anywhere"
-        # method). Pipefail makes a failed curl abort the tar, not silently empty it.
+        # Relies on pipefail so a failed curl fails the step
         if ! curl -fsSL https://github.com/Homebrew/brew/tarball/master \
              | tar xz --strip-components 1 -C "$HOME/.homebrew"; then
             error "Homebrew untar install failed"
@@ -94,16 +80,13 @@ install_homebrew() {
         fi
     fi
 
-    # Add Homebrew to PATH (probes all three prefixes)
     ensure_brew_path || warning "Homebrew installed but brew binary not found"
 
     success "Homebrew installed"
 }
 
-# Install Oh My Zsh
 install_oh_my_zsh() {
-    # Check the entry script, not just the directory — a partial clone left
-    # by a failed install must fail loudly on retry, not skip as installed
+    # Check the entry script, not the directory: a partial clone must not count
     if [[ -f "$HOME/.oh-my-zsh/oh-my-zsh.sh" ]]; then
         ui_skip "Oh My Zsh already installed"
         return 0
@@ -111,17 +94,14 @@ install_oh_my_zsh() {
 
     log "Installing Oh My Zsh..."
 
-    # Download first: `sh -c "$(curl ...)"` with a failed curl runs an
-    # empty script and reports false success
+    # Download first: `sh -c "$(curl ...)"` runs an empty script if curl fails
     local installer
     if ! installer="$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"; then
         error "Could not download the Oh My Zsh installer"
         return 1
     fi
 
-    # KEEP_ZSHRC prevents Oh My Zsh from replacing .zshrc; ZSH pinned so an
-    # inherited $ZSH from the calling shell can't redirect the installer away
-    # from the directory the check above looked at
+    # ZSH pinned so an inherited $ZSH can't move the install away from the check above
     if ! KEEP_ZSHRC=yes ZSH="$HOME/.oh-my-zsh" sh -c "$installer" "" --unattended; then
         error "Oh My Zsh installation failed"
         return 1
@@ -130,39 +110,22 @@ install_oh_my_zsh() {
     success "Oh My Zsh installed"
 }
 
-# Formula names from the Brewfile, in file order. Cask lines are ignored:
-# casks are prebuilt app bundles, so they pour into any prefix.
+# Formula names from the Brewfile, in file order (casks ignored)
 brewfile_formulas() {
     local file="$1"
     if $IS_LINUX; then
-        # `brew "x" if OS.mac?` entries never install here — don't name them
         grep -v 'if OS.mac?' "$file"
     else
         cat "$file"
     fi | sed -n 's/^brew "\([^"]*\)".*/\1/p'
 }
 
-# Of the given formulas, the ones NOT yet installed that will be COMPILED
-# rather than poured. One `brew info` pass does both checks, which also makes
-# brew resolve aliases for us — the Brewfile says `openssl`, the keg is
-# `openssl@3`, and comparing raw names against `brew list` reports it as
-# missing forever.
-#
-# Homebrew stamps each bottle with the prefix it was built for — /opt/homebrew
-# on Apple Silicon, /usr/local on Intel. Only bottles tagged :any or
-# :any_skip_relocation relocate anywhere; the rest pour solely into that
-# default prefix. This setup is pinned to ~/.homebrew (no-admin install,
-# required by policy), so those formulas — gnupg, openssh, openssl, python,
-# git, zsh, coreutils among them — are always built locally. That is
-# unavoidable, and not an error. But gnupg alone configures with
-# --enable-all-tests and then runs `make check` — minutes of near-silent output
-# that reads as a hang. So name the cost before paying it.
-#
-# Advisory only. Any missing piece (python3, network, an unknown formula)
-# yields no output rather than an error — this must never fail a step.
+# Print the given formulas that are not installed and have no bottle for this
+# prefix, so they will compile. `brew info` resolves aliases (openssl ->
+# openssl@3). Advisory: any failure prints nothing and returns 0.
 brew_source_builds() {
     local tag
-    # Guard before touching "$@": bash 3.2 + `set -u` errors on an empty list
+    # bash 3.2 + set -u errors on an empty "$@"
     [[ $# -gt 0 ]] || return 0
     command -v python3 &> /dev/null || return 0
     tag="$(brew ruby -e 'puts Utils::Bottles.tag' 2> /dev/null)" || return 0
@@ -188,7 +151,6 @@ for f in formulae:
 ' "$tag" "${HOMEBREW_PREFIX}/Cellar" 2> /dev/null
 }
 
-# Install brew packages from .brewfile
 install_packages() {
     if ! ensure_brew_path; then
         ui_skip "Homebrew not installed — no packages to install"
@@ -201,33 +163,22 @@ install_packages() {
         return 0
     fi
 
-    # The spinner shows the capture file's LAST line, and brew's env hint
-    # repeats it for the whole run — ten minutes of "Hide these hints with
-    # HOMEBREW_NO_ENV_HINTS=1" instead of what is actually being built.
+    # The spinner shows the last output line; brew's env hint would hide progress
     export HOMEBREW_NO_ENV_HINTS=1
 
-    # --no-upgrade: this step means "everything in the Brewfile is present",
-    # not "everything is current". Without it `brew bundle` upgrades outdated
-    # formulas too, which in a non-default prefix turns a re-run that had
-    # nothing to do into an hours-long recompile of whatever moved upstream.
-    # Upgrading is a deliberate act — pick "brew-upgrade" in Step 3 extras.
-    #
-    # brew bundle failure is retry-able: flaky downloads are the common case
+    # --no-upgrade: off the default prefix an upgrade recompiles; upgrading is
+    # the "brew-upgrade" extra
     if $IS_LINUX; then
-        # Filter out cask entries (macOS-only GUI apps) for Linux
         grep -v '^cask[[:space:]]' "$file" | brew bundle install --no-upgrade --file=- || return 1
     else
         brew bundle install --no-upgrade --file="$file" || return 1
     fi
 
-    hash -r  # Refresh PATH so newly installed binaries are found
+    hash -r
 }
 
-# Announce which formulas will compile, BEFORE the step that builds them.
-# Called from install.sh outside run_step on purpose: inside one, output goes
-# to the capture file and only its last line shows under the spinner, so the
-# heads-up would scroll past exactly when it is needed. Silent when there is
-# nothing slow to report, and never fails the caller.
+# Warn which formulas will compile. Call outside run_step so the output stays
+# visible. Never fails.
 warn_about_source_builds() {
     local file="$DOTFILES_ROOT/.brewfile" formulas=() slow=() name
 
@@ -251,7 +202,6 @@ warn_about_source_builds() {
     log "  Long silences are the build working, not the step hanging."
 }
 
-# Setup Node.js environment
 setup_nodejs() {
     source_nvm
 
@@ -260,10 +210,11 @@ setup_nodejs() {
         return 0
     fi
 
-    log "Installing Node.js v22.23.1..."
-    nvm install 22.23.1 || { error "Failed to install Node.js v22.23.1"; return 1; }
-    nvm use 22.23.1 || { error "Failed to activate Node.js v22.23.1"; return 1; }
-    nvm alias default 22.23.1 || warning "Could not set default Node.js alias"
+    local version=26.13.1
+    log "Installing Node.js v$version..."
+    nvm install "$version" || { error "Failed to install Node.js v$version"; return 1; }
+    nvm use "$version" || { error "Failed to activate Node.js v$version"; return 1; }
+    nvm alias default "$version" || warning "Could not set default Node.js alias"
 
     log "Node.js version: $(node --version)"
     log "NPM version: $(npm --version)"

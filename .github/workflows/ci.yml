@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: shellcheck
         run: shellcheck install.sh update.sh lib/*.sh .defaults capture-setting.sh
 
@@ -33,7 +33,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: ui.sh non-interactive contract (no TTY = no prompts, defaults win)
         run: |
           bash -c 'set -euo pipefail
@@ -138,7 +138,7 @@ jobs:
           useradd -m -s /bin/bash builder
           echo 'builder ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/builder
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: hand the checkout to that user
         run: chown -R builder:builder "$GITHUB_WORKSPACE"
