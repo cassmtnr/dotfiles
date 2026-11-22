@@ -6,24 +6,6 @@
 # shellcheck disable=SC2034
 CLAUDE_PLUGINS_PENDING=false
 
-# Symlink src to dst, replacing an existing symlink but never a real file/dir
-link() {
-    local src="$1" dst="$2"
-    if [[ ! -e "$src" ]]; then
-        warning "Source not found: $src"
-        return
-    fi
-    mkdir -p "$(dirname "$dst")"
-    if [[ -L "$dst" ]]; then
-        rm "$dst"
-    elif [[ -e "$dst" ]]; then
-        warning "Target exists and is not a symlink, skipping: $dst"
-        return
-    fi
-    ln -sf "$src" "$dst"
-    log "Linked: $dst -> $src"
-}
-
 # Private repo cloned at .ai/ (gitignored here); every link below points into it
 AI_CONFIG_REPO="git@github.com:cassmtnr/ai-config.git"
 
@@ -40,6 +22,17 @@ ensure_ai_repo() {
     success "AI config repo cloned"
 }
 
+# Codex and Gemini read ~/.agents/skills, so agent-reach there must be the
+# trimmed repo skill. agent-reach's installer writes its own copy; it goes
+# outside skills/, or it would load as a second skill.
+move_upstream_agent_reach_skill() {
+    local skill_dst="$HOME/.agents/skills/agent-reach" aside
+    [[ -d "$DOTFILES_ROOT/.ai/common/skills/agent-reach" ]] || return 0
+    [[ -d "$skill_dst" && ! -L "$skill_dst" ]] || return 0
+    aside="$HOME/.agents/agent-reach-upstream.$(date +%Y%m%d%H%M%S)"
+    mv "$skill_dst" "$aside" && ui_warn "Moved agent-reach's own skill copy to $aside"
+}
+
 ai_symlinks() {
     log "Linking AI configuration..."
     mkdir -p "$HOME/.claude" "$HOME/.codex" "$HOME/.codex/rules" "$HOME/.mcporter"
@@ -51,13 +44,29 @@ ai_symlinks() {
     local shared_skill codex_skills_root="$HOME/.agents/skills"
     # A whole-dir link here would make the per-skill links below overwrite
     # the repo's own skills.
-    if [[ -L "$codex_skills_root" && "$(readlink "$codex_skills_root")" == "$DOTFILES_ROOT/.ai/common/skills" ]]; then
+    # -ef, not the readlink text: a trailing slash or relative target is the same dir
+    if [[ -L "$codex_skills_root" && "$codex_skills_root" -ef "$DOTFILES_ROOT/.ai/common/skills" ]]; then
         rm "$codex_skills_root"
     fi
     mkdir -p "$codex_skills_root"
+    if [[ "$codex_skills_root" -ef "$DOTFILES_ROOT/.ai/common/skills" ]]; then
+        error "$codex_skills_root is the repo's skills directory — remove that link and re-run"
+        return 1
+    fi
+    move_upstream_agent_reach_skill
     for shared_skill in "$DOTFILES_ROOT/.ai/common/skills"/*; do
         [[ -f "$shared_skill/SKILL.md" ]] || continue
         link "$shared_skill" "$codex_skills_root/${shared_skill##*/}"
+    done
+    # A renamed or deleted repo skill leaves a dangling link; links that point
+    # anywhere else belong to other installers
+    for shared_skill in "$codex_skills_root"/*; do
+        [[ -L "$shared_skill" && ! -e "$shared_skill" ]] || continue
+        case "$(readlink "$shared_skill")" in
+            "$DOTFILES_ROOT/.ai/common/skills/"*)
+                rm "$shared_skill"
+                log "Removed stale skill link: $shared_skill" ;;
+        esac
     done
     link "$DOTFILES_ROOT/.ai/common/hooks"           "$HOME/.claude/hooks"
     link "$DOTFILES_ROOT/.ai/common/hooks"           "$HOME/.codex/hooks"
@@ -67,6 +76,15 @@ ai_symlinks() {
     link "$DOTFILES_ROOT/.ai/common/AGENTS.md"       "$HOME/.claude/AGENTS.md"
     link "$DOTFILES_ROOT/.ai/claude/CLAUDE.md"       "$HOME/.claude/CLAUDE.md"
     link "$DOTFILES_ROOT/.ai/claude/rules"           "$HOME/.claude/rules"
+    # settings.json blocks every Bash call when its hook script is missing
+    if [[ ! -f "$HOME/.claude/hooks/block-dangerous-commands.js" ]]; then
+        error "$HOME/.claude/hooks does not hold the safety hook — move it aside and re-run"
+        return 1
+    fi
+    if [[ -f "$HOME/.claude/settings.json" && ! -L "$HOME/.claude/settings.json" ]]; then
+        ui_warn "$HOME/.claude/settings.json is being replaced: its keys stop applying"
+        ui_warn "  Merge what this machine needs from settings.json.bak into .ai/claude/settings.json"
+    fi
     link "$DOTFILES_ROOT/.ai/claude/settings.json"   "$HOME/.claude/settings.json"
     link "$DOTFILES_ROOT/.ai/claude/config"          "$HOME/.claude/config"
 
@@ -86,7 +104,7 @@ ai_symlinks() {
 
     # Hooks run under /bin/sh without nvm; this shim on PATH resolves nvm's
     # default node at call time
-    if [[ -s "${NVM_DIR:-$HOME/.nvm}/nvm.sh" ]]; then
+    if [[ -d "${NVM_DIR:-$HOME/.nvm}/versions/node" ]]; then
         link "$DOTFILES_ROOT/.ai/common/scripts/node-default.sh" "$HOME/.local/bin/node"
     fi
 
@@ -137,7 +155,16 @@ setup_agent_reach() {
     # backs `agent-reach configure --from-browser`
     pipx inject agent-reach browser-cookie3 || warning "browser-cookie3 injection failed"
 
-    # Exa search backend; npm globals are per Node version
+    # Exa search backend. Listed in nvm's default-packages so the next Node
+    # bump reinstalls it; installed here for the Node already in place.
+    local packages="${NVM_DIR:-$HOME/.nvm}/default-packages"
+    if [[ -d "${packages%/*}" ]] && ! grep -qxF mcporter "$packages" 2> /dev/null; then
+        # A last line without a newline would merge with the appended one
+        if [[ -s "$packages" && -n "$(tail -c 1 "$packages")" ]]; then
+            echo >> "$packages"
+        fi
+        echo mcporter >> "$packages"
+    fi
     if ! command -v mcporter &> /dev/null; then
         npm install -g mcporter || \
             ui_warn "mcporter install failed — Exa search needs it: npm install -g mcporter"
@@ -145,6 +172,9 @@ setup_agent_reach() {
 
     agent-reach install --env=auto --channels=bilibili,twitter || \
         warning "Some Agent Reach channels failed — run 'agent-reach doctor' to diagnose"
+
+    move_upstream_agent_reach_skill
+    link "$DOTFILES_ROOT/.ai/common/skills/agent-reach" "$HOME/.agents/skills/agent-reach"
 
     # Reddit via rdt-cli directly; the agent-reach reddit channel pulls in OpenCLI
     if ! command -v rdt &> /dev/null; then

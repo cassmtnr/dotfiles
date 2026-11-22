@@ -7,10 +7,7 @@ green="\e[1;32m"
 red="\e[1;31m"
 undim="\e[0m"
 
-services=("docker" "fail2ban" "ufw" "ssh")
-# sort services
-IFS=$'\n' services=($(sort <<<"${services[*]}"))
-unset IFS
+services=("docker" "fail2ban" "ssh" "ufw")
 
 service_status=()
 # get status of all services
@@ -27,7 +24,7 @@ for i in "${!services[@]}"; do
         out+="${services[$i]}:,${red}${service_status[$i]}${undim},"
     fi
     # insert \n every $COLUMNS column
-    if [ $((($i+1) % $COLUMNS)) -eq 0 ]; then
+    if [ $(((i+1) % COLUMNS)) -eq 0 ]; then
         out+="\n"
     fi
 done

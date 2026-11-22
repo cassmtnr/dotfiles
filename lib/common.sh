@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Shared foundation for install.sh: OS detection, logging, Homebrew PATH, NVM
+# Shared foundation for install.sh: OS detection, logging, linking, Homebrew PATH, NVM
 
 # Variables defined here are consumed by the scripts that source this file
 # shellcheck disable=SC2034
@@ -49,6 +49,39 @@ ensure_sudo() {
     sudo -n true 2> /dev/null && return 0
     log "$1 needs admin rights."
     sudo -v
+}
+
+# Symlink src at dst. A symlink at dst is replaced, a real file is moved to
+# dst.bak (timestamped if that name is taken), a real directory is left alone.
+link() {
+    local src="$1" dst="$2" bak
+    if [[ ! -e "$src" ]]; then
+        warning "Source not found: $src"
+        return 0
+    fi
+    mkdir -p "$(dirname "$dst")"
+    # -L first: -d follows a symlink to a directory
+    if [[ -L "$dst" ]]; then
+        rm "$dst"
+    elif [[ -d "$dst" ]]; then
+        ui_warn "Real directory in the way, not linked: $dst"
+        ui_warn "  Move it aside and re-run to link it"
+        return 0
+    elif [[ -e "$dst" && "$dst" == "$HOME/.ssh/"* ]]; then
+        # A replaced ssh config drops its Host entries: nothing reads the .bak
+        ui_warn "Real file in the way, not linked: $dst"
+        ui_warn "  Move its entries to ~/.ssh/config.local, delete it, and re-run"
+        return 0
+    elif [[ -e "$dst" ]]; then
+        bak="$dst.bak"
+        if [[ -e "$bak" || -L "$bak" ]]; then
+            bak="$dst.bak.$(date +%Y%m%d%H%M%S)"
+        fi
+        mv "$dst" "$bak" || return 1
+        ui_warn "Moved existing $dst to $bak"
+    fi
+    ln -s "$src" "$dst" || return 1
+    log "Linked: $dst -> $src"
 }
 
 # --no-use: a cwd .nvmrc for an uninstalled Node makes nvm return nonzero,

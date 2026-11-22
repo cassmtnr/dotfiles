@@ -163,3 +163,50 @@ comment-stripped diff against the baseline shows no code change. Removed the
 one-time cleanups: orphaned symlinks, the claude-code cask rename, the old
 Ghostty directory, and the non-repo `.ai/` check. shellcheck clean;
 `ai_symlinks` and `create_symlinks` ran twice in a throwaway HOME.
+
+## [2026-11-22] change | Forum fixes: backup-then-link, .zprofile, defaults, MOTD
+
+From a five-judge review of the research reports. One `link` in
+`lib/common.sh` now backs up real files instead of deleting them; the
+private-config loop used to `rm` a real `~/.ssh/config.work`. The "refuse
+non-symlink SSH file" rule went with it: a backup keeps the data, `mv` keeps
+the mode, and the chmod pass's `config.*` glob covers the `.bak` copies. Real directories are
+still skipped. `.zprofile` re-sources `.zshenv` after `path_helper`.
+
+`.defaults`: kill list cut to apps whose prefs it writes (Chrome stays).
+`ScheduleFrequency` went because Apple's device-management schema makes
+`com.apple.SoftwareUpdate` device-channel only, with no such key; this Mac
+has none in `/Library/Preferences` and still checks daily. Apple documents no
+`NSDisableAutomaticTermination` default; `true` follows the comment.
+
+nvm 0.41's `nvm install` runs `default-packages` for an already-installed
+version too, so the explicit mcporter install in step 4 became a warning.
+The Linux AI CLIs stay out of `default-packages`: they would install in step 1
+on every run, and AI is opt-in. `brew bundle list --formula` matched the old
+parser (25 entries) here; on Linux it drops `if OS.mac?` lines and casks.
+
+Verified in throwaway HOMEs under `/bin/bash` 3.2: backups keep content and
+mode, a second run adds none, an existing `.bak` survives. A login shell
+resolves `git` to `/opt/homebrew/bin` only with `.zprofile`. Deferred: deleting
+`.ssh-agent`, `--no-use` in `.zshrc`, and `SSH_AUTH_SOCK`.
+
+## [2026-11-22] review | Code review reversed four of the forum fixes
+
+The SSH refusal is back: replacing a real `~/.ssh/config` left its `Host`
+entries in a `.bak` nothing reads (reproduced). A real `~/.zprofile` now moves
+to `~/.zprofile.local`, which the tracked file sources, so brew shellenv and
+OrbStack lines survive. mcporter left step 1: installing it for every machine
+broke the "no AI unless picked" contract, so `default-packages` and the
+install both sit in the `agent-reach` option. The Gemini link is out: Gemini
+appends memories to `~/.gemini/GEMINI.md`, which would have written into the
+shared `AGENTS.md`. CI now links the checkout to `~/dotfiles` before the zsh
+stderr check, which was skipping every module.
+
+## [2026-11-23] decision | Brewfile additions, cc on auto, nvm --no-use
+
+Owner decisions after the forum. Brewfile gains ripgrep, fd, fzf, tealdeer,
+htop, uv and tailscale-app; poetry is out (unused). `cc` uses auto mode.
+`.zshrc` passes `--no-use` to nvm now that Homebrew node and gemini-cli are
+uninstalled on the personal Mac. VSCodium extensions stay out of the
+Brewfile: one failing extension would keep step 1 red, and a Mac without
+`codium` would get VS Code installed.

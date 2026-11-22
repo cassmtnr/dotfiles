@@ -27,12 +27,12 @@ for line in "${dfs[@]}"; do
     fi
     # print green/red bar until used_width
     bar="[${color}"
-    for ((i=0; i<$used_width; i++)); do
+    for ((i=0; i<used_width; i++)); do
         bar+="="
     done
     # print dimmmed bar until end
     bar+="${white}${dim}"
-    for ((i=$used_width; i<$bar_width; i++)); do
+    for ((i=used_width; i<bar_width; i++)); do
         bar+="="
     done
     bar+="${undim}]"

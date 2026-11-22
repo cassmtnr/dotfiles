@@ -87,4 +87,4 @@ if [[ "$OSTYPE" == "darwin"* ]]; then
 fi
 
 # Claude shortcuts
-alias cc="claude --dangerously-skip-permissions"
+alias cc="claude --permission-mode auto"

@@ -7,6 +7,75 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Brewfile catches up, `cc` on auto mode — 2026-11-23
+
+#### Changed
+
+- **`.brewfile` adds** `ripgrep`, `fd`, `fzf`, `tealdeer`, `htop`, `uv` and the
+  `tailscale-app` cask, and drops `poetry`.
+- **`cc` runs `claude --permission-mode auto`**, not
+  `--dangerously-skip-permissions`.
+- **`.zshrc` sources nvm with `--no-use`.** `node` comes from the default
+  version's bin that `.zshenv` puts on `PATH`; startup went from 0.17 s to
+  0.12 s. `nvm use` still switches versions by hand.
+
+### Backups instead of deletes, login-shell PATH, MOTD and defaults fixes — 2026-11-22
+
+#### Fixed
+
+- **Linking no longer deletes real files.** Step 2 used to `rm` a real
+  `~/.zshrc.local`, `~/.ssh/config.local` or `~/.ssh/config.work` when the repo
+  held a private copy, and silently replaced any other real file. One `link`
+  helper in `lib/common.sh` now serves steps 2 and 4: a symlink is replaced, a
+  real file moves to `<name>.bak` (timestamped if that exists), a real
+  directory stays and gets a warning. Step 4 now also backs up a real
+  `~/.claude/settings.json` and links it, where it used to skip it. A real
+  file under `~/.ssh/` is still left alone with a warning: nothing would read
+  the backup, so its `Host` entries would stop resolving.
+- **Login shells find Homebrew first.** macOS `/etc/zprofile` runs
+  `path_helper` after `.zshenv`, which put `/usr/bin/git`, `ssh` and `zsh`
+  ahead of the Homebrew builds. A tracked `.zprofile` re-sources `.zshenv`,
+  then `~/.zprofile.local`. An existing real `~/.zprofile` moves to
+  `~/.zprofile.local`, so a machine's own login-shell lines keep loading.
+- **`.defaults` no longer kills its own terminal.** The final `killall` drops
+  Terminal, Safari, Mail, Messages, Calendar and Contacts, whose prefs the
+  script never writes. `NSDisableAutomaticTermination` is now `true`, as its
+  comment always said.
+- **`.motd/50-fail2ban` parses again** and reads the rotated `.gz` logs with
+  `zgrep`. The other MOTD scripts are shellcheck-clean.
+
+#### Changed
+
+- **Step 4 removes
+  dangling `~/.agents/skills` links into `.ai/common/skills` left by renamed or
+  deleted skills.** Links pointing elsewhere are kept.
+- **The `agent-reach` option keeps `~/.agents/skills/agent-reach` a link** to
+  the trimmed repo skill. A real directory there (upstream's copy) moves to
+  `~/.agents/agent-reach-upstream.<timestamp>`.
+- **`mcporter` survives Node bumps.** The `agent-reach` option adds it to
+  `~/.nvm/default-packages`, keeping existing lines, so the next `nvm install`
+  reinstalls it. It still installs it for the current Node when missing.
+- **`warn_about_source_builds` reads `brew bundle list --formula`** instead of
+  parsing the Brewfile with sed. Same 25 formulas on macOS.
+- **CI** shellchecks `.motd/*`, runs `zsh -n` on the zsh files, fails if
+  `zsh -i` writes to stderr (with the checkout exposed as `~/dotfiles`, so
+  `.zshrc` loads its modules), and on macOS checks that a login shell resolves
+  `git` under the Homebrew prefix.
+- **README Post-Install** describes the 1Password key setup instead of editing
+  `.ssh-agent` and key paths. The `agent.toml` docs link points at
+  `1password.dev`.
+
+#### Removed
+
+- **The MOTD quote.** `10-hostname-color` fetched dummyjson.com as root on
+  every SSH login and printed the reply through `echo -e`.
+- **`gnupg` and `openssl` from `.brewfile`.** Nothing here uses them, and
+  `gnupg` compiled with its test suite under `~/.homebrew`. Run
+  `brew uninstall gnupg` per machine to remove it.
+- **The user-domain `SoftwareUpdate ScheduleFrequency` write.** Software Update
+  settings live in the system domain, and Apple's profile schema has no such
+  key.
+
 ### Node 26, two new formulas, five fonts gone — 2026-11-21
 
 #### Changed

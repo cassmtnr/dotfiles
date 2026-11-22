@@ -61,9 +61,9 @@ fi
 # Load NVM (Node Version Manager)
 export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
 if [[ -n "$HOMEBREW_PREFIX" && -s "$HOMEBREW_PREFIX/opt/nvm/nvm.sh" ]]; then
-    source "$HOMEBREW_PREFIX/opt/nvm/nvm.sh"
+    source "$HOMEBREW_PREFIX/opt/nvm/nvm.sh" --no-use
 elif [[ -s "$NVM_DIR/nvm.sh" ]]; then
-    source "$NVM_DIR/nvm.sh"
+    source "$NVM_DIR/nvm.sh" --no-use
 fi
 
 # Load local/private configuration (not tracked in git)

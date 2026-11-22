@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: shellcheck
-        run: shellcheck install.sh update.sh lib/*.sh .defaults capture-setting.sh
+        run: shellcheck install.sh update.sh lib/*.sh .defaults capture-setting.sh .motd/*
 
       # Linux OpenSSH terminates on an unknown keyword rather than warning, so
       # a macOS-only option reaching a server breaks every ssh call on it.
@@ -93,6 +93,25 @@ jobs:
 
       - name: install (safe defaults)
         run: ./install.sh
+
+      # .zshenv fixes DOTFILES_ROOT to ~/dotfiles; without it .zshrc skips its modules
+      - name: expose the checkout as ~/dotfiles
+        run: '[ -e "$HOME/dotfiles" ] || ln -s "$GITHUB_WORKSPACE" "$HOME/dotfiles"'
+
+      # One file per call: zsh -n treats every argument after the first as $1, $2…
+      - name: zsh files parse
+        run: for f in .zshrc .zshenv .zprofile .aliases .functions .completion .ssh-agent; do zsh -n "$f"; done
+
+      - name: interactive zsh starts with empty stderr
+        run: |
+          zsh -i -c exit 2> zsh-stderr.txt
+          if [ -s zsh-stderr.txt ]; then cat zsh-stderr.txt >&2; exit 1; fi
+
+      # /etc/zprofile's path_helper runs after .zshenv; .zprofile must undo it
+      - name: login shell resolves git under the Homebrew prefix
+        if: runner.os == 'macOS'
+        run: |
+          zsh -lic 'p=$(whence -p git); [[ $p == $HOMEBREW_PREFIX/* ]] || { print -u2 "git is $p, not under $HOMEBREW_PREFIX"; exit 1; }'
 
       # npm -g binaries land in nvm's default-version bin, and sourcing nvm.sh
       # leaves `nvm current` at "system" — without the PATH entry in .zshenv

@@ -1,9 +1,10 @@
 #!/bin/bash
 
-logfile='/var/log/fail2ban.log*'
-compgen -G "$logfile" >/dev/null || exit 0
-# shellcheck disable=SC2086 -- intentional glob expansion
-mapfile -t lines < <(grep -hioP '(\[[a-z-]+\]) ?(?:restore)? (ban|unban)' $logfile | sort | uniq -c)
+shopt -s nullglob
+# logrotate gzips the older ones; zgrep reads both
+logfiles=(/var/log/fail2ban.log*)
+[ ${#logfiles[@]} -gt 0 ] || exit 0
+mapfile -t lines < <(zgrep -hioP '(\[[a-z-]+\]) ?(?:restore)? (ban|unban)' "${logfiles[@]}" | sort | uniq -c)
 mapfile -t jails < <(printf -- '%s\n' "${lines[@]}" | grep -oP '\[\K[^\]]+' | sort | uniq)
 
 out=""

@@ -14,6 +14,11 @@ brew "curl"
 # Modern CLI tools
 brew "jq"           # JSON processor
 brew "yq"           # YAML processor
+brew "ripgrep"      # fast grep (rg)
+brew "fd"           # fast find
+brew "fzf"          # fuzzy finder
+brew "tealdeer"     # tldr pages
+brew "htop"
 
 # Development tools
 brew "git"
@@ -21,7 +26,7 @@ brew "gh"           # GitHub CLI (agent-reach GitHub channel, AI skills)
 brew "shellcheck"   # lints the shell scripts, same as CI
 brew "nvm"
 brew "python@3.13"
-brew "poetry"
+brew "uv"           # Python package and project manager
 brew "pipx"
 brew "pnpm"
 
@@ -36,9 +41,7 @@ brew "starship"
 brew "lazydocker"
 
 # Security tools
-brew "gnupg"
 brew "openssh"
-brew "openssl"
 
 # Utilities
 brew "fileicon" if OS.mac?   # custom macOS app icons (macOS-only)
@@ -54,4 +57,5 @@ cask "ghostty"
 cask "google-chrome"
 cask "vscodium"
 cask "spotify"
+cask "tailscale-app"
 cask "mos"                   # smooth scrolling + independent mouse scroll direction

@@ -46,7 +46,11 @@ AI**, shows no menus (Linux may still ask for the sudo password), and records fa
 Use `ssh -t host` to get the menus remotely.
 
 Idempotent — re-run anytime to add extras or AI tools; an aborted run resumes
-cleanly on the next run.
+cleanly on the next run. Linking never deletes anything: a real file where a
+link should go moves to `<name>.bak` first, and a real directory stays put
+with a warning. Two exceptions: a real file under `~/.ssh/` is left alone with
+a warning, and a real `~/.zprofile` moves to `~/.zprofile.local`, which the
+tracked `.zprofile` sources.
 
 The script prints the detected OS at the start and tailors itself to it: GUI
 apps are Homebrew casks and install on macOS only (skipped on Linux — a VPS
@@ -69,8 +73,8 @@ available) and no on macOS (managed work laptops just work).
 (`/opt/homebrew` or `/home/linuxbrew/.linuxbrew`, precompiled "bottles", fast).
 Without admin it untars Homebrew into **`~/.homebrew`** — no sudo needed — but
 Homebrew stamps most bottles with the default prefix, so anything not tagged
-`:any`/`:any_skip_relocation` **builds from source** there (`gnupg`, `openssh`,
-`openssl`, `python`, `git`, `zsh`, `coreutils` …). Needs Xcode Command Line
+`:any`/`:any_skip_relocation` **builds from source** there (`openssh`,
+`python`, `git`, `zsh`, `coreutils` …). Needs Xcode Command Line
 Tools on macOS. Either way `brew` runs user-level after. If Homebrew already
 exists, neither path runs.
 
@@ -103,7 +107,7 @@ dotfiles/
 ├── update.sh                  # Pull this repo + .ai on main (refresh via install.sh)
 ├── .brewfile                  # Homebrew packages (casks skipped on Linux)
 ├── lib/
-│   ├── common.sh              # OS detection, logging, Homebrew PATH
+│   ├── common.sh              # OS detection, logging, linking, Homebrew PATH
 │   ├── ui.sh                  # Terminal UI: menus, confirms, step runner — see UI.md
 │   ├── install.sh             # Step 1: software installation
 │   ├── configure.sh           # Step 2: symlinks, VSCodium, user-level defaults, shell
@@ -113,6 +117,7 @@ dotfiles/
 ├── .zshrc                     # Shell configuration
 ├── .zshrc.local.example       # Template for machine-specific overrides
 ├── .zshenv                    # Environment variables
+├── .zprofile                  # Login shells: re-source .zshenv after macOS path_helper
 ├── .functions                 # Utility functions (mkd, killport, weather)
 ├── .aliases                   # Shell aliases (25+)
 ├── .ssh-agent                 # SSH agent management
@@ -170,12 +175,13 @@ and point Claude at `UI.md`.
 
 ## Post-Install Configuration
 
-1. **SSH**: Edit `~/dotfiles/.ssh/config` with your key paths and hosts
-2. **SSH Agent**: Edit `.ssh-agent` with your key paths
-3. **Git**: `git config --global user.name/user.email`
-4. **Local overrides**: `cp .zshrc.local.example .zshrc.local` and edit for
+1. **SSH**: on the Mac, 1Password serves the keys. Name the key items in
+   `.1password/ssh/agent.toml`, and put machine-specific hosts in
+   `.ssh/config.local` (gitignored, included by `.ssh/config`)
+2. **Git**: `git config --global user.name/user.email`
+3. **Local overrides**: `cp .zshrc.local.example .zshrc.local` and edit for
    machine-specific settings (`.zshrc.local` is gitignored)
-5. **AI tooling** (optional): pick it in step 4 of `./install.sh` — see [AI setup](#ai-setup)
+4. **AI tooling** (optional): pick it in step 4 of `./install.sh` — see [AI setup](#ai-setup)
 
 ## AI setup
 
@@ -211,7 +217,7 @@ another repo, so ordinary operations here reach inside it.
 Neither loses anything, since `ai-config` holds it all. Recover the first with
 `git -C ~/dotfiles/.ai restore .`, the second by re-running `./install.sh`.
 
-**Safety hooks** — `block-dangerous-commands.js` blocks dangerous Bash commands via PreToolUse hooks at three levels (fails closed on malformed input):
+**Safety hooks** — `block-dangerous-commands.js` blocks dangerous Bash commands via PreToolUse hooks at three levels (fails closed on malformed input; in Claude Code also when `node` or the script is missing, while Codex fails open). A lone `vps-run.sh …` call skips the high and strict rules, never the critical ones:
 
 - **Critical**: filesystem destruction, disk operations, fork bombs, git history rewriting
 - **High** (default): git write ops, elevated privileges, secrets exposure, publishing/deployment, database ops

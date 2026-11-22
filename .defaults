@@ -50,14 +50,11 @@ defaults write com.apple.print.PrintingPrefs "Quit When Finished" -bool true
 defaults write NSGlobalDomain NSTextShowsControlCharacters -bool true
 
 # Disable automatic termination of inactive apps
-defaults write NSGlobalDomain NSDisableAutomaticTermination -bool false
+defaults write NSGlobalDomain NSDisableAutomaticTermination -bool true
 
 # Reveal IP address, hostname, OS version, etc. when clicking the clock
 # in the login window (system-level — needs admin)
 ! ${RUN_SUDO:-false} || sudo defaults write /Library/Preferences/com.apple.loginwindow AdminHostInfo HostName
-
-# Check for software updates daily, not just once per week
-defaults write com.apple.SoftwareUpdate ScheduleFrequency -int 1
 
 ###############################################################################
 # Trackpad, mouse, keyboard, Bluetooth accessories, and input                 #
@@ -287,18 +284,13 @@ defaults write com.apple.dock wvous-bl-modifier -int 0
 # Kill affected applications                                                  #
 ###############################################################################
 
+# Only apps whose prefs this file writes. Never Terminal: the installer runs in it.
 for app in "Activity Monitor" \
-    "Calendar" \
-    "Contacts" \
     "cfprefsd" \
     "Dock" \
     "Finder" \
     "Google Chrome" \
-    "Mail" \
-    "Messages" \
-    "Safari" \
-    "SystemUIServer" \
-    "Terminal"
+    "SystemUIServer"
     do
     # killall exits 1 when the app isn't running
     killall "${app}" > /dev/null 2>&1 || true

@@ -19,6 +19,7 @@ create_symlinks() {
     local symlink_pairs=(
         "$DOTFILES_ROOT/.zshrc:$HOME/.zshrc"
         "$DOTFILES_ROOT/.zshenv:$HOME/.zshenv"
+        "$DOTFILES_ROOT/.zprofile:$HOME/.zprofile"
         "$DOTFILES_ROOT/.starship:$HOME/.config/starship.toml"
         "$DOTFILES_ROOT/.ssh/config:$HOME/.ssh/config"
         "$DOTFILES_ROOT/.1password/ssh/agent.toml:$HOME/.config/1Password/ssh/agent.toml"
@@ -43,50 +44,24 @@ create_symlinks() {
         "$DOTFILES_ROOT/.ssh/config.work:$HOME/.ssh/config.work"
     )
 
+    # A machine's own login-shell lines keep loading: .zprofile sources this
+    if [[ -f "$HOME/.zprofile" && ! -L "$HOME/.zprofile" && ! -e "$HOME/.zprofile.local" ]]; then
+        mv "$HOME/.zprofile" "$HOME/.zprofile.local" || return 1
+        ui_warn "Moved existing ~/.zprofile to ~/.zprofile.local (still sourced)"
+    fi
+
+    local pair
     for pair in "${private_configs[@]}"; do
-        local source="${pair%:*}"
-        local target="${pair#*:}"
-
-        if [[ -f "$source" ]]; then
-            log "Creating symlink for private config: $(basename "$source")"
-            [[ -e "$target" || -L "$target" ]] && rm -f "$target"
-            ln -sf "$source" "$target"
-        fi
+        [[ -f "${pair%:*}" ]] || continue
+        link "${pair%:*}" "${pair#*:}" || return 1
     done
-
     for pair in "${symlink_pairs[@]}"; do
-        local source="${pair%:*}"
-        local target="${pair#*:}"
-
-        if [[ ! -e "$source" ]]; then
-            warning "Source file not found: $source"
-            continue
-        fi
-
-        local target_dir
-        target_dir="$(dirname "$target")"
-        if [[ ! -d "$target_dir" ]]; then
-            mkdir -p "$target_dir"
-        fi
-
-        if [[ -L "$target" ]]; then
-            rm "$target"
-        elif [[ -e "$target" && "$target" == *"/.ssh/"* ]]; then
-            warning "Refusing to overwrite non-symlink SSH file: $target"
-            continue
-        elif [[ -d "$target" ]]; then
-            # ln -sf would nest the link inside the real directory
-            ui_warn "Target is a real directory: $target"
-            ui_warn "  Move it aside (mv \"$target\" \"$target.bak\") and re-run to link it"
-            continue
-        fi
-
-        ln -sf "$source" "$target"
-        log "Created symlink: $target -> $source"
+        link "${pair%:*}" "${pair#*:}" || return 1
     done
 
     # ssh refuses group/world-readable configs, which breaks every ssh call.
-    # Unmatched globs fail -f and drop out.
+    # config.* also matches the .bak copies link leaves. Unmatched globs fail
+    # -f and drop out.
     local ssh_file
     for ssh_file in "$DOTFILES_ROOT"/.ssh/config "$DOTFILES_ROOT"/.ssh/config.* \
                     "$HOME"/.ssh/config "$HOME"/.ssh/config.*; do

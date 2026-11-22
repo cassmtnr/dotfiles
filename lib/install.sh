@@ -110,19 +110,9 @@ install_oh_my_zsh() {
     success "Oh My Zsh installed"
 }
 
-# Formula names from the Brewfile, in file order (casks ignored)
-brewfile_formulas() {
-    local file="$1"
-    if $IS_LINUX; then
-        grep -v 'if OS.mac?' "$file"
-    else
-        cat "$file"
-    fi | sed -n 's/^brew "\([^"]*\)".*/\1/p'
-}
-
 # Print the given formulas that are not installed and have no bottle for this
-# prefix, so they will compile. `brew info` resolves aliases (openssl ->
-# openssl@3). Advisory: any failure prints nothing and returns 0.
+# prefix, so they will compile. `brew info` resolves aliases. Advisory: any
+# failure prints nothing and returns 0.
 brew_source_builds() {
     local tag
     # bash 3.2 + set -u errors on an empty "$@"
@@ -187,7 +177,7 @@ warn_about_source_builds() {
 
     while IFS= read -r name; do
         [[ -n "$name" ]] && formulas+=("$name")
-    done < <(brewfile_formulas "$file")
+    done < <(HOMEBREW_NO_AUTO_UPDATE=1 brew bundle list --formula --file="$file" 2> /dev/null)
     [[ ${#formulas[@]} -gt 0 ]] || return 0
 
     while IFS= read -r name; do
@@ -197,8 +187,8 @@ warn_about_source_builds() {
 
     warning "No bottle fits this prefix ($HOMEBREW_PREFIX) — compiling from source:"
     log "  ${slow[*]}"
-    log "  These and their dependencies compile locally — minutes each, and gnupg"
-    log "  also runs its full test suite. A fresh machine can spend an hour here."
+    log "  These and their dependencies compile locally, minutes each."
+    log "  A fresh machine can spend an hour here."
     log "  Long silences are the build working, not the step hanging."
 }
 
