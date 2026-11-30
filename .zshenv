@@ -10,6 +10,10 @@ export XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
 export DOTFILES_ROOT="$HOME/dotfiles"
 export ZSH="$HOME/.oh-my-zsh"
 
+# Ubuntu's /etc/zsh/zshrc runs a plain compinit before .zshrc, which prompts
+# (and aborts without a TTY) on insecure fpath dirs. Oh My Zsh runs its own.
+skip_global_compinit=1
+
 # Development paths
 export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
 

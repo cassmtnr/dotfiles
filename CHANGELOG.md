@@ -24,6 +24,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Ghostty**: the `.brewfile` cask, `.ghostty/` and its `~/.config/ghostty`
   link.
 
+#### Fixed
+
+- **`.zshenv` sets `skip_global_compinit=1`.** Ubuntu's `/etc/zsh/zshrc` ran a
+  plain `compinit` before `.zshrc`, which aborts without a TTY on insecure
+  `fpath` dirs and failed CI's interactive-zsh step on Ubuntu. Oh My Zsh still
+  runs `compinit`.
+
 ### Brewfile catches up, `cc` on auto mode — 2026-11-23
 
 #### Changed
