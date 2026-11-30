@@ -74,9 +74,12 @@ extra_icons() {
 
     local vscodium="$HOME/Applications/VSCodium.app"
     [[ -d "$vscodium" ]] || vscodium="/Applications/VSCodium.app"
+    local rex="$HOME/Applications/Rex.app"
+    [[ -d "$rex" ]] || rex="/Applications/Rex.app"
 
     local icon_pairs=(
         "$vscodium:$DOTFILES_ROOT/.vscodium/icon.icns"
+        "$rex:$DOTFILES_ROOT/.rex/rex.icns"
     )
 
     local failed=0

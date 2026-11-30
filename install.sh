@@ -128,7 +128,7 @@ main() {
 
     ui_header "Dotfiles setup — $(os_label)"
     if $IS_LINUX; then
-        log "GUI apps (VSCodium, Ghostty, Chrome, …) are macOS-only — skipped here"
+        log "GUI apps (VSCodium, Chrome, …) are macOS-only — skipped here"
     fi
 
     confirm_sudo

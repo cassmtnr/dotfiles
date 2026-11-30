@@ -104,6 +104,10 @@ jobs:
 
       - name: interactive zsh starts with empty stderr
         run: |
+          # CI Homebrew dirs may be group-writable; compinit treats that as
+          # insecure and prompts, which aborts without a TTY.
+          chmod -R go-w /home/linuxbrew/.linuxbrew/share/zsh 2>/dev/null || true
+          chmod -R go-w /opt/homebrew/share/zsh 2>/dev/null || true
           zsh -i -c exit 2> zsh-stderr.txt
           if [ -s zsh-stderr.txt ]; then cat zsh-stderr.txt >&2; exit 1; fi
 

@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Rex replaces Ghostty — 2026-11-30
+
+#### Added
+
+- **The `icons` extra sets Rex's icon** from `.rex/rex.icns`. Rex has no
+  config key for a custom icon, so it goes through `fileicon` with VSCodium.
+  Re-run the extra after a Rex update.
+
+#### Changed
+
+- **VSCodium's external terminal is Rex** (`terminal.external.osxExec`).
+
+#### Removed
+
+- **Ghostty**: the `.brewfile` cask, `.ghostty/` and its `~/.config/ghostty`
+  link.
+
 ### Brewfile catches up, `cc` on auto mode — 2026-11-23
 
 #### Changed

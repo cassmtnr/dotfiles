@@ -7,7 +7,7 @@ table that sets the exit code.
 
 ```
 Step 1/4 — install software
-  ⠹ Apps and CLI tools (14s) · ==> Fetching ghostty
+  ⠹ Apps and CLI tools (14s) · ==> Fetching vscodium
   ✓ Apps and CLI tools
   − Homebrew (already installed)
   ✗ Node.js via NVM (exit 1)

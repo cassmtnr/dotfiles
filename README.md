@@ -125,7 +125,7 @@ dotfiles/
 ├── .starship                  # Starship prompt configuration
 ├── .defaults                  # macOS system preferences
 ├── capture-setting.sh         # Capture a changed macOS setting into .defaults
-├── .ghostty/                  # Ghostty terminal (Nord theme, custom keybindings)
+├── .rex/                      # Rex keybindings (init.lua) and custom icon
 ├── .ssh/config                # SSH configuration template
 ├── .ai/                       # AI CLI config (separate private repo,
 │                              # cloned here by install.sh step 4)

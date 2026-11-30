@@ -103,8 +103,8 @@
   "prettier.singleQuote": true,
   // Open untrusted workspaces in restricted mode without asking
   "security.workspace.trust.untrustedFiles": "open",
-  // Use Ghostty as the external terminal on macOS
-  "terminal.external.osxExec": "Ghostty.app",
+  // Use Rex as the external terminal on macOS
+  "terminal.external.osxExec": "Rex.app",
   // Open the integrated terminal inside the editor
   "terminal.integrated.defaultLocation": "editor",
   // Set zsh as the default shell on macOS

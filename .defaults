@@ -281,6 +281,26 @@ defaults write com.apple.dock wvous-bl-corner -int 4
 defaults write com.apple.dock wvous-bl-modifier -int 0
 
 ###############################################################################
+# Rex terminal                                                                #
+###############################################################################
+
+# Font
+defaults write com.superlogical.rex 'Workspace.terminalFontName' -string 'Fira Code'
+defaults write com.superlogical.rex 'Workspace.terminalFontPointSize' -int 14
+
+# Theme
+defaults write com.superlogical.rex 'Workspace.darkThemeID' -string 'whitby-bay'
+defaults write com.superlogical.rex 'Workspace.lightThemeID' -string 'merino-light'
+
+# Tabs and sidebar
+defaults write com.superlogical.rex 'Workspace.tabBarEdge' -string 'top'
+defaults write com.superlogical.rex 'Workspace.tabStyle' -string 'vertical'
+defaults write com.superlogical.rex 'Workspace.sidebarPosition' -string 'left'
+
+# Inactive pane dimming
+defaults write com.superlogical.rex 'Workspace.inactivePaneFadeMode' -string 'both'
+
+###############################################################################
 # Kill affected applications                                                  #
 ###############################################################################
 
