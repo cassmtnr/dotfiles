@@ -14,8 +14,8 @@ space to toggle, enter to confirm):
 3. **Extras** — optional perks in a checkbox menu; anything that needs
    sudo/admin says so in its label
 4. **AI tools** — optional checkbox menu (`claude-code`, `agent-reach`,
-   `claude-plugins`); any pick also links the Claude Code + Codex config. See
-   [AI setup](#ai-setup)
+   `mattpocock-skills`, `claude-plugins`); any pick also links the Claude
+   Code + Codex config. See [AI setup](#ai-setup)
 
 ```bash
 git clone https://github.com/cassmtnr/dotfiles.git ~/dotfiles
@@ -76,7 +76,8 @@ Homebrew stamps most bottles with the default prefix, so anything not tagged
 `:any`/`:any_skip_relocation` **builds from source** there (`openssh`,
 `python`, `git`, `zsh`, `coreutils` …). Needs Xcode Command Line
 Tools on macOS. Either way `brew` runs user-level after. If Homebrew already
-exists, neither path runs.
+exists, neither path runs. Without admin, casks that ship a `.pkg` installer
+(`tailscale-app`) are skipped: Homebrew installs those through sudo.
 
 Because that build cost is real, **Step 1 only installs — it never upgrades**
 (`brew bundle --no-upgrade`). Otherwise every re-run would recompile whatever
@@ -193,6 +194,9 @@ what you want in the AI step:
 - **`claude-code`** — installs Claude Code (plus Gemini on Linux). Any pick
   here also links the AI config into `~/.claude/` and `~/.codex/`
 - **`agent-reach`** — internet access channels for AI CLIs
+- **`mattpocock-skills`** — [mattpocock/skills](https://github.com/mattpocock/skills)
+  at a pinned commit (`MATTPOCOCK_SKILLS_SHA` in `lib/ai.sh`), linked for
+  Claude Code and Codex
 - **`claude-plugins`** — Claude Code plugins (needs a logged-in CLI)
 
 It's all user-level (no sudo) and idempotent — re-run to update or add more.

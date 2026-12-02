@@ -141,6 +141,18 @@ for f in formulae:
 ' "$tag" "${HOMEBREW_PREFIX}/Cellar" 2> /dev/null
 }
 
+# Print the Brewfile's casks that install a .pkg. Homebrew runs those through
+# sudo, and its password prompt is invisible under run_step's spinner.
+pkg_casks() {
+    local casks=() name
+    while IFS= read -r name; do
+        [[ -n "$name" ]] && casks+=("$name")
+    done < <(HOMEBREW_NO_AUTO_UPDATE=1 brew bundle list --cask --file="$1" 2> /dev/null)
+    [[ ${#casks[@]} -gt 0 ]] || return 0
+    brew info --cask --json=v2 "${casks[@]}" 2> /dev/null \
+        | jq -r '.casks[] | select(any(.artifacts[]; has("pkg"))) | .token'
+}
+
 install_packages() {
     if ! ensure_brew_path; then
         ui_skip "Homebrew not installed — no packages to install"
@@ -156,10 +168,21 @@ install_packages() {
     # The spinner shows the last output line; brew's env hint would hide progress
     export HOMEBREW_NO_ENV_HINTS=1
 
+    local admin_casks=() name
+    if $IS_MACOS && ! $RUN_SUDO; then
+        while IFS= read -r name; do
+            [[ -n "$name" ]] && admin_casks+=("$name")
+        done < <(pkg_casks "$file")
+    fi
+
     # --no-upgrade: off the default prefix an upgrade recompiles; upgrading is
     # the "brew-upgrade" extra
     if $IS_LINUX; then
         grep -v '^cask[[:space:]]' "$file" | brew bundle install --no-upgrade --file=- || return 1
+    elif [[ ${#admin_casks[@]} -gt 0 ]]; then
+        ui_warn "Skipped casks with .pkg installers (need admin): ${admin_casks[*]}"
+        grep -vF -f <(printf 'cask "%s"\n' "${admin_casks[@]}") "$file" \
+            | brew bundle install --no-upgrade --file=- || return 1
     else
         brew bundle install --no-upgrade --file="$file" || return 1
     fi

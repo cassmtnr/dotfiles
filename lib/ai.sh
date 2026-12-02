@@ -194,6 +194,38 @@ setup_agent_reach() {
     success "Agent Reach installed"
 }
 
+# mattpocock/skills (MIT) at a pinned commit; bump the sha to update. Skipped:
+# pr, grilling and handoff are vendored in .ai with edits, and a personal
+# code-review skill replaces Claude Code's built-in /code-review.
+MATTPOCOCK_SKILLS_SHA="abeeaf95660ba9e8b7c753eb38f441ca707a8823"
+MATTPOCOCK_SKILLS_SKIP="pr grilling handoff code-review"
+
+# Links the promoted skills (plugin.json's list) into .ai/common/skills, which
+# ~/.claude/skills is, and into ~/.agents/skills for Codex
+setup_mattpocock_skills() {
+    local dir="$HOME/.local/share/mattpocock-skills/$MATTPOCOCK_SKILLS_SHA" skill name count=0
+    if [[ ! -f "$dir/.claude-plugin/plugin.json" ]]; then
+        log "Downloading mattpocock/skills ${MATTPOCOCK_SKILLS_SHA:0:7}..."
+        # Extract beside, then rename: a failed download leaves no half tree
+        rm -rf "$dir.tmp" && mkdir -p "$dir.tmp" || return 1
+        if ! curl -fsSL "https://github.com/mattpocock/skills/archive/$MATTPOCOCK_SKILLS_SHA.tar.gz" \
+             | tar xz --strip-components 1 -C "$dir.tmp"; then
+            error "Could not download mattpocock/skills"
+            return 1
+        fi
+        mv "$dir.tmp" "$dir" || return 1
+    fi
+
+    while IFS= read -r skill; do
+        name="${skill##*/}"
+        case " $MATTPOCOCK_SKILLS_SKIP " in *" $name "*) continue ;; esac
+        link "$dir/${skill#./}" "$DOTFILES_ROOT/.ai/common/skills/$name" || return 1
+        link "$DOTFILES_ROOT/.ai/common/skills/$name" "$HOME/.agents/skills/$name" || return 1
+        count=$((count + 1))
+    done < <(jq -r '.skills[]' "$dir/.claude-plugin/plugin.json")
+    success "Matt Pocock skills linked ($count)"
+}
+
 # grep, not jq: `claude auth status` appends escape bytes after the JSON.
 # ~/.claude.json oauthAccount covers CLI versions without `claude auth`.
 claude_authenticated() {
@@ -284,6 +316,7 @@ install_ai_tools() {
         "Pick AI tools to set up (space toggles, enter confirms):" \
         "claude-code:Claude Code — Anthropic's AI coding CLI, plus shared config for it and Codex" \
         "agent-reach:Agent Reach — lets the AI read Twitter/Reddit/YouTube/web links" \
+        "mattpocock-skills:Matt Pocock's skills — TDD, specs, tickets, triage… for Claude and Codex" \
         "claude-plugins:Claude Code plugins — extras listed in settings.json (needs a logged-in CLI)")
 
     if [[ ${#selected[@]} -eq 0 ]]; then
@@ -309,6 +342,12 @@ install_ai_tools() {
                     ui_skip "Agent Reach — needs the AI config repo"
                 else
                     run_step "Agent Reach channels" setup_agent_reach
+                fi ;;
+            mattpocock-skills)
+                if ! $have_ai_repo; then
+                    ui_skip "Matt Pocock skills — needs the AI config repo"
+                else
+                    run_step "Matt Pocock skills" setup_mattpocock_skills
                 fi ;;
             claude-plugins)
                 # Login stays outside run_step: its prompt is invisible under the spinner
