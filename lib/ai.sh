@@ -26,11 +26,11 @@ ensure_ai_repo() {
 # trimmed repo skill. agent-reach's installer writes its own copy; it goes
 # outside skills/, or it would load as a second skill.
 move_upstream_agent_reach_skill() {
-    local skill_dst="$HOME/.agents/skills/agent-reach" aside
+    local skill_dst="$HOME/.agents/skills/agent-reach" aside="$HOME/.agents/agent-reach-upstream"
     [[ -d "$DOTFILES_ROOT/.ai/common/skills/agent-reach" ]] || return 0
     [[ -d "$skill_dst" && ! -L "$skill_dst" ]] || return 0
-    aside="$HOME/.agents/agent-reach-upstream.$(date +%Y%m%d%H%M%S)"
-    mv "$skill_dst" "$aside" && ui_warn "Moved agent-reach's own skill copy to $aside"
+    # Every install rewrites it, so only the latest copy is kept
+    rm -rf "$aside" && mv "$skill_dst" "$aside" && log "Moved agent-reach's own skill copy to $aside"
 }
 
 ai_symlinks() {
@@ -56,6 +56,8 @@ ai_symlinks() {
     move_upstream_agent_reach_skill
     for shared_skill in "$DOTFILES_ROOT/.ai/common/skills"/*; do
         [[ -f "$shared_skill/SKILL.md" ]] || continue
+        # Rex installs its stub into ~/.agents/skills itself (rex skill setup)
+        grep -q '^ *rex-stub:' "$shared_skill/SKILL.md" && continue
         link "$shared_skill" "$codex_skills_root/${shared_skill##*/}"
     done
     # A renamed or deleted repo skill leaves a dangling link; links that point
