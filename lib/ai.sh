@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Step 4 — AI tools (Claude Code + Codex CLI). Opt-in from the menu; all user-level.
+# Step 4 — AI tools (Claude Code, Codex CLI, Antigravity CLI). Opt-in from the menu; all user-level.
 
 # Read by post_install (install.sh)
 # shellcheck disable=SC2034
@@ -33,15 +33,63 @@ move_upstream_agent_reach_skill() {
     rm -rf "$aside" && mv "$skill_dst" "$aside" && log "Moved agent-reach's own skill copy to $aside"
 }
 
+# Per-skill links from .ai/common/skills into $1, a real directory, so other
+# installers can add skills beside these. $2 = skip-rex-stub leaves Rex's stub out.
+link_shared_skills() {
+    local root="$1" skip_rex="${2:-}" shared_skill
+    mkdir -p "$root"
+    for shared_skill in "$DOTFILES_ROOT/.ai/common/skills"/*; do
+        [[ -f "$shared_skill/SKILL.md" ]] || continue
+        if [[ -n "$skip_rex" ]] && grep -q '^ *rex-stub:' "$shared_skill/SKILL.md"; then
+            continue
+        fi
+        link "$shared_skill" "$root/${shared_skill##*/}"
+    done
+    # A renamed or deleted repo skill leaves a dangling link; links that point
+    # anywhere else belong to other installers
+    for shared_skill in "$root"/*; do
+        [[ -L "$shared_skill" && ! -e "$shared_skill" ]] || continue
+        case "$(readlink "$shared_skill")" in
+            "$DOTFILES_ROOT/.ai/common/skills/"*)
+                rm "$shared_skill"
+                log "Removed stale skill link: $shared_skill" ;;
+        esac
+    done
+}
+
+# Antigravity rewrites its settings.json and matches absolute paths, so the
+# repo's deny list is merged into the file with ~ expanded, never linked
+antigravity_permissions() {
+    local src="$DOTFILES_ROOT/.ai/antigravity/permissions.json"
+    local dst="$HOME/.gemini/antigravity-cli/settings.json" tmp
+    [[ -f "$src" ]] || return 0
+    if ! command -v jq &> /dev/null; then
+        warning "jq not found — Antigravity credential deny rules not applied"
+        return 0
+    fi
+    mkdir -p "${dst%/*}"
+    [[ -s "$dst" ]] || echo '{}' > "$dst"
+    tmp="$(mktemp)" || return 1
+    if jq --arg home "$HOME" --slurpfile repo "$src" '
+        .permissions.deny = ((.permissions.deny // [])
+            + ($repo[0].deny | map(sub("\\(~/"; "(" + $home + "/")))
+            | unique)
+    ' "$dst" > "$tmp"; then
+        cat "$tmp" > "$dst"
+    else
+        warning "Could not merge deny rules into $dst — fix its JSON and re-run"
+    fi
+    rm -f "$tmp"
+}
+
 ai_symlinks() {
     log "Linking AI configuration..."
     mkdir -p "$HOME/.claude" "$HOME/.codex" "$HOME/.codex/rules" "$HOME/.mcporter"
 
-    # Shared (Claude Code + Codex). ~/.agents/skills stays a real directory of
-    # per-skill links so other installers can add skills beside these.
+    # Shared (Claude Code + Codex + Antigravity)
     link "$DOTFILES_ROOT/.ai/common/AGENTS.md"       "$HOME/.codex/AGENTS.md"
     link "$DOTFILES_ROOT/.ai/common/skills"          "$HOME/.claude/skills"
-    local shared_skill codex_skills_root="$HOME/.agents/skills"
+    local codex_skills_root="$HOME/.agents/skills"
     # A whole-dir link here would make the per-skill links below overwrite
     # the repo's own skills.
     # -ef, not the readlink text: a trailing slash or relative target is the same dir
@@ -54,22 +102,9 @@ ai_symlinks() {
         return 1
     fi
     move_upstream_agent_reach_skill
-    for shared_skill in "$DOTFILES_ROOT/.ai/common/skills"/*; do
-        [[ -f "$shared_skill/SKILL.md" ]] || continue
-        # Rex installs its stub into ~/.agents/skills itself (rex skill setup)
-        grep -q '^ *rex-stub:' "$shared_skill/SKILL.md" && continue
-        link "$shared_skill" "$codex_skills_root/${shared_skill##*/}"
-    done
-    # A renamed or deleted repo skill leaves a dangling link; links that point
-    # anywhere else belong to other installers
-    for shared_skill in "$codex_skills_root"/*; do
-        [[ -L "$shared_skill" && ! -e "$shared_skill" ]] || continue
-        case "$(readlink "$shared_skill")" in
-            "$DOTFILES_ROOT/.ai/common/skills/"*)
-                rm "$shared_skill"
-                log "Removed stale skill link: $shared_skill" ;;
-        esac
-    done
+    # Rex installs its stub into ~/.agents/skills itself (rex skill setup)
+    link_shared_skills "$codex_skills_root" skip-rex-stub
+    link_shared_skills "$HOME/.gemini/config/skills"
     link "$DOTFILES_ROOT/.ai/common/hooks"           "$HOME/.claude/hooks"
     link "$DOTFILES_ROOT/.ai/common/hooks"           "$HOME/.codex/hooks"
     link "$DOTFILES_ROOT/.ai/common/scripts"         "$HOME/.claude/scripts"
@@ -102,6 +137,13 @@ ai_symlinks() {
         warning "Kept existing ~/.codex/config.toml (differs from repo) — diff and merge repo changes by hand"
     fi
 
+    # Antigravity CLI only. Hooks load from config/hooks.json, never from its
+    # settings.json.
+    link "$DOTFILES_ROOT/.ai/common/AGENTS.md"           "$HOME/.gemini/AGENTS.md"
+    link "$DOTFILES_ROOT/.ai/common/hooks"               "$HOME/.gemini/config/hooks"
+    link "$DOTFILES_ROOT/.ai/antigravity/hooks.json"     "$HOME/.gemini/config/hooks.json"
+    antigravity_permissions
+
     link "$DOTFILES_ROOT/config/mcporter.json"       "$HOME/.mcporter/mcporter.json"
 
     # Hooks run under /bin/sh without nvm; this shim on PATH resolves nvm's
@@ -113,7 +155,7 @@ ai_symlinks() {
     success "AI configuration linked"
 }
 
-# Claude Code via Homebrew cask on macOS; Claude Code + Gemini via npm on Linux
+# Claude Code via Homebrew cask on macOS, via npm on Linux
 install_ai_clis() {
     if $IS_MACOS; then
         if ! ensure_brew_path; then
@@ -130,11 +172,31 @@ install_ai_clis() {
             ui_skip "npm not found — run ./install.sh first, then re-run this"
             return 0
         fi
-        log "Installing Claude Code + Gemini via npm..."
-        npm install -g @anthropic-ai/claude-code @google/gemini-cli || return 1
+        log "Installing Claude Code via npm..."
+        npm install -g @anthropic-ai/claude-code || return 1
     fi
     hash -r
-    success "AI CLIs installed"
+    success "Claude Code installed"
+}
+
+# Antigravity CLI (agy), which replaced Gemini CLI for personal Google accounts.
+# Homebrew cask on macOS; Google's installer into ~/.local/bin on Linux, told
+# to leave the shell profiles alone.
+install_antigravity() {
+    if $IS_MACOS; then
+        if ! ensure_brew_path; then
+            ui_skip "Homebrew not found — needed to install Antigravity CLI"
+            return 0
+        fi
+        log "Installing Antigravity CLI..."
+        brew install --cask antigravity-cli || return 1
+    elif $IS_LINUX; then
+        log "Installing Antigravity CLI..."
+        curl -fsSL https://antigravity.google/cli/install.sh \
+            | bash -s -- --skip-path --skip-aliases || return 1
+    fi
+    hash -r
+    success "Antigravity CLI installed (sign in: run agy)"
 }
 
 setup_agent_reach() {
@@ -177,6 +239,7 @@ setup_agent_reach() {
 
     move_upstream_agent_reach_skill
     link "$DOTFILES_ROOT/.ai/common/skills/agent-reach" "$HOME/.agents/skills/agent-reach"
+    link "$DOTFILES_ROOT/.ai/common/skills/agent-reach" "$HOME/.gemini/config/skills/agent-reach"
 
     # Reddit via rdt-cli directly; the agent-reach reddit channel pulls in OpenCLI
     if ! command -v rdt &> /dev/null; then
@@ -203,7 +266,8 @@ MATTPOCOCK_SKILLS_SHA="abeeaf95660ba9e8b7c753eb38f441ca707a8823"
 MATTPOCOCK_SKILLS_SKIP="pr grilling handoff code-review"
 
 # Links the promoted skills (plugin.json's list) into .ai/common/skills, which
-# ~/.claude/skills is, and into ~/.agents/skills for Codex
+# ~/.claude/skills is, into ~/.agents/skills for Codex and into
+# ~/.gemini/config/skills for Antigravity
 setup_mattpocock_skills() {
     local dir="$HOME/.local/share/mattpocock-skills/$MATTPOCOCK_SKILLS_SHA" skill name count=0
     if [[ ! -f "$dir/.claude-plugin/plugin.json" ]]; then
@@ -223,6 +287,7 @@ setup_mattpocock_skills() {
         case " $MATTPOCOCK_SKILLS_SKIP " in *" $name "*) continue ;; esac
         link "$dir/${skill#./}" "$DOTFILES_ROOT/.ai/common/skills/$name" || return 1
         link "$DOTFILES_ROOT/.ai/common/skills/$name" "$HOME/.agents/skills/$name" || return 1
+        link "$DOTFILES_ROOT/.ai/common/skills/$name" "$HOME/.gemini/config/skills/$name" || return 1
         count=$((count + 1))
     done < <(jq -r '.skills[]' "$dir/.claude-plugin/plugin.json")
     success "Matt Pocock skills linked ($count)"
@@ -316,9 +381,10 @@ install_ai_tools() {
     local selected=() line
     while IFS= read -r line; do selected+=("$line"); done < <(ui_choose_many \
         "Pick AI tools to set up (space toggles, enter confirms):" \
-        "claude-code:Claude Code — Anthropic's AI coding CLI, plus shared config for it and Codex" \
+        "claude-code:Claude Code — Anthropic's AI coding CLI" \
+        "antigravity:Antigravity CLI — Google's AI coding CLI (agy), successor to Gemini CLI" \
         "agent-reach:Agent Reach — lets the AI read Twitter/Reddit/YouTube/web links" \
-        "mattpocock-skills:Matt Pocock's skills — TDD, specs, tickets, triage… for Claude and Codex" \
+        "mattpocock-skills:Matt Pocock's skills — TDD, specs, tickets, triage… for every CLI" \
         "claude-plugins:Claude Code plugins — extras listed in settings.json (needs a logged-in CLI)")
 
     if [[ ${#selected[@]} -eq 0 ]]; then
@@ -328,7 +394,7 @@ install_ai_tools() {
 
     local have_ai_repo=true
     if ensure_ai_repo; then
-        run_step "AI config symlinks (~/.claude, ~/.codex)" ai_symlinks
+        run_step "AI config symlinks (~/.claude, ~/.codex, ~/.gemini)" ai_symlinks
     else
         have_ai_repo=false
         ui_skip "AI config repo not available (see README: cassmtnr/ai-config)"
@@ -338,6 +404,7 @@ install_ai_tools() {
     for tool in "${selected[@]}"; do
         case "$tool" in
             claude-code)    run_step "Claude Code CLI"        install_ai_clis ;;
+            antigravity)    run_step "Antigravity CLI"        install_antigravity ;;
             agent-reach)
                 # Writes into ~/.claude/skills, which must be the symlink into .ai/
                 if ! $have_ai_repo; then

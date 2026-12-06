@@ -228,3 +228,17 @@ prompt: Homebrew runs `.pkg` casks through sudo (`cask/artifact/pkg.rb`). Step
 1 now reads each cask's artifacts and leaves out the `pkg` ones when admin is
 off. Tested here with `brew bundle install` stubbed; the work Mac run is in
 TODO.md.
+
+## [2026-12-06] change | Antigravity CLI replaces Gemini CLI in step 4
+
+The owner wants to start using Gemini. Gemini CLI no longer serves personal
+Google accounts (moved to Antigravity CLI on 2026-06-18, per its README), and
+Homebrew disables the `gemini-cli` formula on 2026-12-18, so step 4 gained an
+`antigravity` option and the Linux npm install of `@google/gemini-cli` went.
+`ai_symlinks` links rules, hooks and skills under `~/.gemini/` and merges the
+deny list into Antigravity's own `settings.json`; the skill loop became
+`link_shared_skills`, used for both `~/.agents/skills` and
+`~/.gemini/config/skills`. The cask is a command wrapper, not a `.pkg`, so it
+installs without admin. Tested in a fake HOME under `/bin/bash` 3.2, twice
+for idempotence; `shellcheck` is clean. Not done: no run of `agy` itself, and
+the Linux installer path is untested.

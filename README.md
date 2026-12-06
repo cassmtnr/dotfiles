@@ -13,9 +13,9 @@ space to toggle, enter to confirm):
 2. **Apply personal configuration** — symlinks, user-level defaults (always runs)
 3. **Extras** — optional perks in a checkbox menu; anything that needs
    sudo/admin says so in its label
-4. **AI tools** — optional checkbox menu (`claude-code`, `agent-reach`,
-   `mattpocock-skills`, `claude-plugins`); any pick also links the Claude
-   Code + Codex config. See [AI setup](#ai-setup)
+4. **AI tools** — optional checkbox menu (`claude-code`, `antigravity`,
+   `agent-reach`, `mattpocock-skills`, `claude-plugins`); any pick also links
+   the Claude Code, Codex and Antigravity config. See [AI setup](#ai-setup)
 
 ```bash
 git clone https://github.com/cassmtnr/dotfiles.git ~/dotfiles
@@ -113,7 +113,7 @@ dotfiles/
 │   ├── install.sh             # Step 1: software installation
 │   ├── configure.sh           # Step 2: symlinks, VSCodium, user-level defaults, shell
 │   ├── extras.sh              # Step 3: optional perks (sudo/admin needs labeled)
-│   └── ai.sh                  # Step 4: AI tools (Claude Code, Codex, agent-reach) — opt-in
+│   └── ai.sh                  # Step 4: AI tools (Claude Code, Codex, Antigravity, agent-reach) — opt-in
 ├── .editorconfig              # Cross-editor coding standards
 ├── .zshrc                     # Shell configuration
 ├── .zshrc.local.example       # Template for machine-specific overrides
@@ -191,12 +191,14 @@ nothing pre-selected and skipped without a terminal, so a plain or
 non-interactive install sets up none of it. Re-run `./install.sh` and select
 what you want in the AI step:
 
-- **`claude-code`** — installs Claude Code (plus Gemini on Linux). Any pick
-  here also links the AI config into `~/.claude/` and `~/.codex/`
+- **`claude-code`** — installs Claude Code. Any pick here also links the AI
+  config into `~/.claude/`, `~/.codex/` and `~/.gemini/`
+- **`antigravity`** — installs Antigravity CLI (`agy`), Google's successor to
+  Gemini CLI: Homebrew cask on macOS, Google's installer on Linux
 - **`agent-reach`** — internet access channels for AI CLIs
 - **`mattpocock-skills`** — [mattpocock/skills](https://github.com/mattpocock/skills)
   at a pinned commit (`MATTPOCOCK_SKILLS_SHA` in `lib/ai.sh`), linked for
-  Claude Code and Codex
+  Claude Code, Codex and Antigravity
 - **`claude-plugins`** — Claude Code plugins (needs a logged-in CLI)
 
 It's all user-level (no sudo) and idempotent — re-run to update or add more.
@@ -221,7 +223,7 @@ another repo, so ordinary operations here reach inside it.
 Neither loses anything, since `ai-config` holds it all. Recover the first with
 `git -C ~/dotfiles/.ai restore .`, the second by re-running `./install.sh`.
 
-**Safety hooks** — `block-dangerous-commands.js` blocks dangerous Bash commands via PreToolUse hooks at three levels (fails closed on malformed input; in Claude Code also when `node` or the script is missing, while Codex fails open). A lone `vps-run.sh …` call skips the high and strict rules, never the critical ones:
+**Safety hooks** — `block-dangerous-commands.js` blocks dangerous Bash commands via PreToolUse hooks at three levels (fails closed on malformed input; in Claude Code also when `node` or the script is missing, while Codex fails open and Antigravity's failure mode is undocumented). A lone `vps-run.sh …` call skips the high and strict rules, never the critical ones:
 
 - **Critical**: filesystem destruction, disk operations, fork bombs, git history rewriting
 - **High** (default): git write ops, elevated privileges, secrets exposure, publishing/deployment, database ops

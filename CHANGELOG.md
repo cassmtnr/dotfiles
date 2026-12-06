@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Antigravity CLI in step 4 — 2026-12-06
+
+#### Added
+
+- **`antigravity` option in step 4.** Installs Google's Antigravity CLI
+  (`agy`): the `antigravity-cli` Homebrew cask on macOS, Google's installer
+  into `~/.local/bin` on Linux, run with `--skip-path --skip-aliases` so it
+  leaves the shell profiles alone.
+- **Antigravity config links.** Any step 4 pick now also links the shared
+  rules to `~/.gemini/AGENTS.md`, the hooks to `~/.gemini/config/`, and each
+  shared skill into `~/.gemini/config/skills/`, and merges the credential deny
+  list from `.ai/antigravity/permissions.json` into
+  `~/.gemini/antigravity-cli/settings.json`.
+
+#### Removed
+
+- **Gemini CLI on Linux.** Google moved personal accounts to Antigravity CLI
+  on 2026-06-18, so `claude-code` no longer installs `@google/gemini-cli`.
+
 ### Matt Pocock skills for both CLIs, no-admin casks — 2026-12-03
 
 #### Added

@@ -28,8 +28,8 @@ Set up this machine in four steps:
   2. Apply personal configuration (symlinks, user-level defaults)
   3. Optional extras picked from a checkbox menu — anything that needs
      sudo/admin says so in its label and only runs if you select it
-  4. AI tools picked from a checkbox menu — Claude Code, Codex config,
-     agent-reach, plugins. Nothing is pre-selected.
+  4. AI tools picked from a checkbox menu — Claude Code, Antigravity CLI,
+     Codex config, agent-reach, plugins. Nothing is pre-selected.
 
 Steps 3 and 4 are skipped without a terminal, so a plain or non-interactive
 install (piped over SSH, CI) sets up no extras and no AI, and only asks for
