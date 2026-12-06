@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Matt Pocock skills for both CLIs, no-admin casks — 2026-12-03
+
+#### Added
+
+- **`mattpocock-skills` option in step 4.** Downloads
+  [mattpocock/skills](https://github.com/mattpocock/skills) at the commit in
+  `MATTPOCOCK_SKILLS_SHA` (`lib/ai.sh`) into `~/.local/share/mattpocock-skills/`
+  and links its promoted skills into `.ai/common/skills/`, so Claude Code and
+  Codex both load them. `pr`, `grilling` and `handoff` stay vendored in `.ai`.
+  `code-review` is skipped: it would replace Claude Code's built-in
+  `/code-review`.
+
+#### Fixed
+
+- **A no-admin macOS run no longer hangs on a hidden password prompt.**
+  Homebrew installs `.pkg` casks (`tailscale-app`) through sudo, and the prompt
+  sat under the step spinner. Without admin, step 1 now skips those casks and
+  names them.
+- **Rex's skill stub is left to Rex.** `rex skill setup` writes it into
+  `~/.agents/skills` itself, so step 4 no longer tries to link over it and the
+  skill lint no longer asks for a `.gitignore` entry.
+- **One agent-reach upstream copy, not one per run.** Step 4 moves the skill
+  copy agent-reach's installer writes to `~/.agents/agent-reach-upstream`,
+  replacing the previous one.
+
 ### Rex replaces Ghostty — 2026-11-30
 
 #### Added

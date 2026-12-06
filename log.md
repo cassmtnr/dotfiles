@@ -210,3 +210,21 @@ htop, uv and tailscale-app; poetry is out (unused). `cc` uses auto mode.
 uninstalled on the personal Mac. VSCodium extensions stay out of the
 Brewfile: one failing extension would keep step 1 red, and a Mac without
 `codium` would get VS Code installed.
+
+## [2026-12-03] decision | Matt Pocock skills installed, not a plugin
+
+The `mattpocock-skills` Claude plugin was enabled, then dropped: it covers
+Claude only, and its Codex route tracks upstream HEAD. Step 4 now downloads
+the repo at a pinned commit and links the promoted skills into
+`.ai/common/skills/`, which both CLIs read. A tarball rather than a clone, so
+an update is a sha bump. Skipped: the three vendored skills and `code-review`.
+`tdd` and `diagnosing-bugs` stay despite overlapping superpowers (owner's
+call).
+
+## [2026-12-03] fix | No-admin runs skip .pkg casks
+
+On the work Mac, a "no" to the admin question still ended at a hidden password
+prompt: Homebrew runs `.pkg` casks through sudo (`cask/artifact/pkg.rb`). Step
+1 now reads each cask's artifacts and leaves out the `pkg` ones when admin is
+off. Tested here with `brew bundle install` stubbed; the work Mac run is in
+TODO.md.
