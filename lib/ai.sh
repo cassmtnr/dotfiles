@@ -77,26 +77,35 @@ link_shared_skills() {
 }
 
 # Antigravity rewrites its settings.json and matches absolute paths, so the
-# repo's deny list is merged into the file with ~ expanded, never linked
-antigravity_permissions() {
+# repo's deny list and statusLine are merged into the file with ~ expanded,
+# never linked.
+antigravity_settings() {
     local src="$DOTFILES_ROOT/.ai/antigravity/permissions.json"
-    local dst="$HOME/.gemini/antigravity-cli/settings.json" tmp
+    local dst="$HOME/.gemini/antigravity-cli/settings.json"
+    local statusline="$HOME/.gemini/config/scripts/statusline-command.sh" tmp
     [[ -f "$src" ]] || return 0
     if ! command -v jq &> /dev/null; then
-        warning "jq not found — Antigravity credential deny rules not applied"
+        warning "jq not found — Antigravity settings not merged"
         return 0
     fi
     mkdir -p "${dst%/*}"
     [[ -s "$dst" ]] || echo '{}' > "$dst"
     tmp="$(mktemp)" || return 1
-    if jq --arg home "$HOME" --slurpfile repo "$src" '
+    if jq --arg home "$HOME" --arg statusline "$statusline" --slurpfile repo "$src" '
         .permissions.deny = ((.permissions.deny // [])
             + ($repo[0].deny | map(sub("\\(~/"; "(" + $home + "/")))
             | unique)
+        | .statusLine = {
+            type: "command",
+            command: $statusline,
+            enabled: true,
+            padding: 0,
+            stack_with_default: false
+        }
     ' "$dst" > "$tmp"; then
         cat "$tmp" > "$dst"
     else
-        warning "Could not merge deny rules into $dst — fix its JSON and re-run"
+        warning "Could not merge settings into $dst — fix its JSON and re-run"
     fi
     rm -f "$tmp"
 }
@@ -161,11 +170,12 @@ ai_symlinks() {
         link "$DOTFILES_ROOT/.ai/common/AGENTS.md"           "$HOME/.gemini/AGENTS.md"
         link_shared_skills "$HOME/.gemini/config/skills"
         link "$DOTFILES_ROOT/.ai/common/hooks"               "$HOME/.gemini/config/hooks"
+        link "$DOTFILES_ROOT/.ai/common/scripts"             "$HOME/.gemini/config/scripts"
         link "$DOTFILES_ROOT/.ai/antigravity/hooks.json"     "$HOME/.gemini/config/hooks.json"
         if [[ -f "$DOTFILES_ROOT/.ai/antigravity/mcp_config.json" ]]; then
             link "$DOTFILES_ROOT/.ai/antigravity/mcp_config.json" "$HOME/.gemini/config/mcp_config.json"
         fi
-        antigravity_permissions
+        antigravity_settings
     fi
 
     link "$DOTFILES_ROOT/config/mcporter.json"       "$HOME/.mcporter/mcporter.json"
