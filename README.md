@@ -188,18 +188,24 @@ and point Claude at `UI.md`.
 
 AI tooling is **step 4 of `./install.sh`** — an opt-in checkbox menu, with
 nothing pre-selected and skipped without a terminal, so a plain or
-non-interactive install sets up none of it. Re-run `./install.sh` and select
-what you want in the AI step:
+non-interactive install sets up none of it. Before the menu opens, step 4 asks
+whether this is a personal machine (defaults to no on macOS, yes on Linux;
+`PERSONAL_MACHINE=1` or `0` overrides the prompt). Work machines omit
+`antigravity` from the menu and skip all `~/.gemini/` linking and permission
+merges. Re-run `./install.sh` and select what you want in the AI step:
 
 - **`claude-code`** — installs Claude Code. Any pick here also links the AI
-  config into `~/.claude/`, `~/.codex/` and `~/.gemini/`
-- **`antigravity`** — installs Antigravity CLI (`agy`), Google's successor to
-  Gemini CLI: Homebrew cask on macOS, Google's installer on Linux
+  config into `~/.claude/`, `~/.codex/` (and `~/.gemini/` on personal machines)
+- **`antigravity`** *(personal machines only)* — installs Antigravity CLI
+  (`agy`), Google's successor to Gemini CLI: Homebrew cask on macOS, Google's
+  installer on Linux (idempotent via `command -v agy`), and imports installed
+  Claude Code plugins via `agy plugin import claude`
 - **`agent-reach`** — internet access channels for AI CLIs
 - **`mattpocock-skills`** — [mattpocock/skills](https://github.com/mattpocock/skills)
   at a pinned commit (`MATTPOCOCK_SKILLS_SHA` in `lib/ai.sh`), linked for
-  Claude Code, Codex and Antigravity
-- **`claude-plugins`** — Claude Code plugins (needs a logged-in CLI)
+  Claude Code, Codex, and (on personal machines) Antigravity
+- **`claude-plugins`** — Claude Code plugins (needs a logged-in CLI); on
+  personal machines with `agy` installed, also syncs them into Antigravity
 
 It's all user-level (no sudo) and idempotent — re-run to update or add more.
 

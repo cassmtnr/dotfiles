@@ -55,3 +55,13 @@ Thumbs.db
 # .ai/ is a separate private repo (cassmtnr/ai-config) cloned in place by
 # ./install.sh step 4. Ignored here, so `git clean -xfd` would delete it.
 /.ai/
+
+# AI CLI auth, session, and runtime state #
+oauth_creds.json
+auth.json
+credentials.json
+state.json
+history/
+sessions/
+antigravity/conversations/
+antigravity-cli/conversations/

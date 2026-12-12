@@ -242,3 +242,17 @@ deny list into Antigravity's own `settings.json`; the skill loop became
 installs without admin. Tested in a fake HOME under `/bin/bash` 3.2, twice
 for idempotence; `shellcheck` is clean. Not done: no run of `agy` itself, and
 the Linux installer path is untested.
+
+## [2026-12-12] change | Gate Antigravity behind personal-machine check, import Claude plugins
+
+Step 4 now asks whether the machine is personal (defaults to no on macOS so
+work laptops never touch `~/.gemini/`, yes on Linux for the homelab server;
+`PERSONAL_MACHINE=1/0` overrides). Work machines omit `antigravity` from the
+menu and skip all `~/.gemini/` links, skill links, and permission merges.
+`install_antigravity` checks `command -v agy` on Linux before re-running the
+installer and calls `agy plugin import claude` (also called from
+`setup_claude_plugins`) to sync `code-simplifier`, `ponytail`, and
+`superpowers` into `~/.gemini/config/plugins/`. Added AI auth/session/state
+ignore rules to `.gitignore` and `.ai/.gitignore`, and removed the redundant
+installer PATH lines from `.zprofile` and `.zshrc` (`.zshenv` already sets
+`~/.local/bin`).

@@ -5,6 +5,25 @@
 # Read by post_install (install.sh)
 # shellcheck disable=SC2034
 CLAUDE_PLUGINS_PENDING=false
+IS_PERSONAL_MACHINE=false
+
+# Ask whether this is a personal machine (defaults to y on Linux homelab, n on
+# macOS so work laptops never install or link Antigravity). PERSONAL_MACHINE=1/0
+# overrides the prompt.
+confirm_personal_machine() {
+    IS_PERSONAL_MACHINE=false
+    case "${PERSONAL_MACHINE:-}" in
+        1|[Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Yy]) IS_PERSONAL_MACHINE=true; return 0 ;;
+        0|[Ff][Aa][Ll][Ss][Ee]|[Nn][Oo]|[Nn]) IS_PERSONAL_MACHINE=false; return 0 ;;
+    esac
+    local def="n"
+    if $IS_LINUX; then
+        def="y"
+    fi
+    if ui_confirm "Is this a personal machine (enables Antigravity CLI and ~/.gemini/ config)?" "$def"; then
+        IS_PERSONAL_MACHINE=true
+    fi
+}
 
 # Private repo cloned at .ai/ (gitignored here); every link below points into it
 AI_CONFIG_REPO="git@github.com:cassmtnr/ai-config.git"
@@ -104,7 +123,6 @@ ai_symlinks() {
     move_upstream_agent_reach_skill
     # Rex installs its stub into ~/.agents/skills itself (rex skill setup)
     link_shared_skills "$codex_skills_root" skip-rex-stub
-    link_shared_skills "$HOME/.gemini/config/skills"
     link "$DOTFILES_ROOT/.ai/common/hooks"           "$HOME/.claude/hooks"
     link "$DOTFILES_ROOT/.ai/common/hooks"           "$HOME/.codex/hooks"
     link "$DOTFILES_ROOT/.ai/common/scripts"         "$HOME/.claude/scripts"
@@ -137,12 +155,18 @@ ai_symlinks() {
         warning "Kept existing ~/.codex/config.toml (differs from repo) — diff and merge repo changes by hand"
     fi
 
-    # Antigravity CLI only. Hooks load from config/hooks.json, never from its
-    # settings.json.
-    link "$DOTFILES_ROOT/.ai/common/AGENTS.md"           "$HOME/.gemini/AGENTS.md"
-    link "$DOTFILES_ROOT/.ai/common/hooks"               "$HOME/.gemini/config/hooks"
-    link "$DOTFILES_ROOT/.ai/antigravity/hooks.json"     "$HOME/.gemini/config/hooks.json"
-    antigravity_permissions
+    # Antigravity CLI only (personal machines). Hooks load from config/hooks.json,
+    # never from its settings.json.
+    if $IS_PERSONAL_MACHINE; then
+        link "$DOTFILES_ROOT/.ai/common/AGENTS.md"           "$HOME/.gemini/AGENTS.md"
+        link_shared_skills "$HOME/.gemini/config/skills"
+        link "$DOTFILES_ROOT/.ai/common/hooks"               "$HOME/.gemini/config/hooks"
+        link "$DOTFILES_ROOT/.ai/antigravity/hooks.json"     "$HOME/.gemini/config/hooks.json"
+        if [[ -f "$DOTFILES_ROOT/.ai/antigravity/mcp_config.json" ]]; then
+            link "$DOTFILES_ROOT/.ai/antigravity/mcp_config.json" "$HOME/.gemini/config/mcp_config.json"
+        fi
+        antigravity_permissions
+    fi
 
     link "$DOTFILES_ROOT/config/mcporter.json"       "$HOME/.mcporter/mcporter.json"
 
@@ -179,10 +203,25 @@ install_ai_clis() {
     success "Claude Code installed"
 }
 
+# Import installed Claude Code plugins into Antigravity (~/.gemini/config/plugins).
+# Idempotent: agy skips already-imported plugins. Personal machines only.
+sync_antigravity_plugins() {
+    $IS_PERSONAL_MACHINE || return 0
+    command -v agy &> /dev/null || return 0
+    [[ -f "$HOME/.claude/plugins/installed_plugins.json" ]] || return 0
+
+    log "Importing Claude Code plugins into Antigravity..."
+    agy plugin import claude || ui_warn "Could not import Claude plugins into Antigravity"
+}
+
 # Antigravity CLI (agy), which replaced Gemini CLI for personal Google accounts.
 # Homebrew cask on macOS; Google's installer into ~/.local/bin on Linux, told
-# to leave the shell profiles alone.
+# to leave the shell profiles alone. Personal machines only.
 install_antigravity() {
+    if ! $IS_PERSONAL_MACHINE; then
+        ui_skip "personal machines only"
+        return 0
+    fi
     if $IS_MACOS; then
         if ! ensure_brew_path; then
             ui_skip "Homebrew not found — needed to install Antigravity CLI"
@@ -191,11 +230,19 @@ install_antigravity() {
         log "Installing Antigravity CLI..."
         brew install --cask antigravity-cli || return 1
     elif $IS_LINUX; then
+        # Google's installer writes into ~/.local/bin; put it on PATH for this run
+        export PATH="$HOME/.local/bin:$PATH"
+        if command -v agy &> /dev/null; then
+            sync_antigravity_plugins
+            ui_skip "Antigravity CLI already installed"
+            return 0
+        fi
         log "Installing Antigravity CLI..."
         curl -fsSL https://antigravity.google/cli/install.sh \
             | bash -s -- --skip-path --skip-aliases || return 1
     fi
     hash -r
+    sync_antigravity_plugins
     success "Antigravity CLI installed (sign in: run agy)"
 }
 
@@ -239,7 +286,9 @@ setup_agent_reach() {
 
     move_upstream_agent_reach_skill
     link "$DOTFILES_ROOT/.ai/common/skills/agent-reach" "$HOME/.agents/skills/agent-reach"
-    link "$DOTFILES_ROOT/.ai/common/skills/agent-reach" "$HOME/.gemini/config/skills/agent-reach"
+    if $IS_PERSONAL_MACHINE; then
+        link "$DOTFILES_ROOT/.ai/common/skills/agent-reach" "$HOME/.gemini/config/skills/agent-reach"
+    fi
 
     # Reddit via rdt-cli directly; the agent-reach reddit channel pulls in OpenCLI
     if ! command -v rdt &> /dev/null; then
@@ -287,7 +336,9 @@ setup_mattpocock_skills() {
         case " $MATTPOCOCK_SKILLS_SKIP " in *" $name "*) continue ;; esac
         link "$dir/${skill#./}" "$DOTFILES_ROOT/.ai/common/skills/$name" || return 1
         link "$DOTFILES_ROOT/.ai/common/skills/$name" "$HOME/.agents/skills/$name" || return 1
-        link "$DOTFILES_ROOT/.ai/common/skills/$name" "$HOME/.gemini/config/skills/$name" || return 1
+        if $IS_PERSONAL_MACHINE; then
+            link "$DOTFILES_ROOT/.ai/common/skills/$name" "$HOME/.gemini/config/skills/$name" || return 1
+        fi
         count=$((count + 1))
     done < <(jq -r '.skills[]' "$dir/.claude-plugin/plugin.json")
     success "Matt Pocock skills linked ($count)"
@@ -369,6 +420,8 @@ setup_claude_plugins() {
     done
     [[ $failed -eq 0 ]] || return 1
 
+    sync_antigravity_plugins
+
     if [[ $added -eq 0 ]]; then
         ui_skip "$present already installed"
         return 0
@@ -378,14 +431,29 @@ setup_claude_plugins() {
 
 # Step driver. A non-terminal run selects nothing.
 install_ai_tools() {
+    if [[ ! -t 0 ]]; then
+        ui_skip "No AI tools selected (re-run ./install.sh to add them)"
+        return 0
+    fi
+
+    confirm_personal_machine
+
+    local options=(
+        "claude-code:Claude Code — Anthropic's AI coding CLI"
+    )
+    if $IS_PERSONAL_MACHINE; then
+        options+=("antigravity:Antigravity CLI — Google's AI coding CLI (agy), successor to Gemini CLI")
+    fi
+    options+=(
+        "agent-reach:Agent Reach — lets the AI read Twitter/Reddit/YouTube/web links"
+        "mattpocock-skills:Matt Pocock's skills — TDD, specs, tickets, triage… for every CLI"
+        "claude-plugins:Claude Code plugins — extras listed in settings.json (needs a logged-in CLI)"
+    )
+
     local selected=() line
     while IFS= read -r line; do selected+=("$line"); done < <(ui_choose_many \
         "Pick AI tools to set up (space toggles, enter confirms):" \
-        "claude-code:Claude Code — Anthropic's AI coding CLI" \
-        "antigravity:Antigravity CLI — Google's AI coding CLI (agy), successor to Gemini CLI" \
-        "agent-reach:Agent Reach — lets the AI read Twitter/Reddit/YouTube/web links" \
-        "mattpocock-skills:Matt Pocock's skills — TDD, specs, tickets, triage… for every CLI" \
-        "claude-plugins:Claude Code plugins — extras listed in settings.json (needs a logged-in CLI)")
+        "${options[@]}")
 
     if [[ ${#selected[@]} -eq 0 ]]; then
         ui_skip "No AI tools selected (re-run ./install.sh to add them)"
@@ -394,7 +462,11 @@ install_ai_tools() {
 
     local have_ai_repo=true
     if ensure_ai_repo; then
-        run_step "AI config symlinks (~/.claude, ~/.codex, ~/.gemini)" ai_symlinks
+        local symlink_label="AI config symlinks (~/.claude, ~/.codex)"
+        if $IS_PERSONAL_MACHINE; then
+            symlink_label="AI config symlinks (~/.claude, ~/.codex, ~/.gemini)"
+        fi
+        run_step "$symlink_label" ai_symlinks
     else
         have_ai_repo=false
         ui_skip "AI config repo not available (see README: cassmtnr/ai-config)"

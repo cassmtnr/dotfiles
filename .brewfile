@@ -1,7 +1,7 @@
 # Homebrew packages for the dotfiles setup.
 # Install with: brew bundle --file=.brewfile
 # casks are macOS-only and filtered out automatically on Linux (see lib/install.sh).
-# AI CLIs (Claude Code, Gemini) are NOT here — they live in lib/ai.sh.
+# AI CLIs (Claude Code, Antigravity) are NOT here — they live in lib/ai.sh.
 
 # Core utilities
 brew "coreutils"
