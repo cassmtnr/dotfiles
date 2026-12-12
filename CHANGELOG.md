@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Agents commit and push with confirmation — 2026-12-13
+
+#### Changed
+
+- **Antigravity ask list.** Step 4 now also merges the `ask` list from
+  `.ai/antigravity/permissions.json`, so `git commit` and `git push` prompt
+  before they run.
+
+#### Removed
+
+- **Safety-hook check in step 4.** Claude Code's settings no longer call
+  `block-dangerous-commands.js`, so step 4 stops requiring it in
+  `~/.claude/hooks`.
+
 ### Antigravity CLI in step 4 — 2026-12-06
 
 #### Added

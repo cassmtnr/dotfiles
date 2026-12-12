@@ -64,8 +64,8 @@ link_shared_skills() {
 }
 
 # Antigravity rewrites its settings.json and matches absolute paths, so the
-# repo's deny list and statusLine are merged into the file with ~ expanded,
-# never linked.
+# repo's deny and ask lists and statusLine are merged into the file with ~
+# expanded, never linked.
 antigravity_settings() {
     local src="$DOTFILES_ROOT/.ai/antigravity/permissions.json"
     local dst="$HOME/.gemini/antigravity-cli/settings.json"
@@ -82,6 +82,7 @@ antigravity_settings() {
         .permissions.deny = ((.permissions.deny // [])
             + ($repo[0].deny | map(sub("\\(~/"; "(" + $home + "/")))
             | unique)
+        | .permissions.ask = ((.permissions.ask // []) + ($repo[0].ask // []) | unique)
         | .statusLine = {
             type: "command",
             command: $statusline,
@@ -110,11 +111,6 @@ ai_symlinks() {
         link "$DOTFILES_ROOT/.ai/common/scripts"         "$HOME/.claude/scripts"
         link "$DOTFILES_ROOT/.ai/claude/CLAUDE.md"       "$HOME/.claude/CLAUDE.md"
         link "$DOTFILES_ROOT/.ai/claude/rules"           "$HOME/.claude/rules"
-        # settings.json blocks every Bash call when its hook script is missing
-        if [[ ! -f "$HOME/.claude/hooks/block-dangerous-commands.js" ]]; then
-            error "$HOME/.claude/hooks does not hold the safety hook — move it aside and re-run"
-            return 1
-        fi
         if [[ -f "$HOME/.claude/settings.json" && ! -L "$HOME/.claude/settings.json" ]]; then
             ui_warn "$HOME/.claude/settings.json is being replaced: its keys stop applying"
             ui_warn "  Merge what this machine needs from settings.json.bak into .ai/claude/settings.json"

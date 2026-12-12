@@ -245,11 +245,7 @@ another repo, so ordinary operations here reach inside it.
 Neither loses anything, since `ai-config` holds it all. Recover the first with
 `git -C ~/dotfiles/.ai restore .`, the second by re-running `./install.sh`.
 
-**Safety hooks** — `block-dangerous-commands.js` blocks dangerous Bash commands via PreToolUse hooks at three levels (fails closed on malformed input; in Claude Code also when `node` or the script is missing, while Codex fails open and Antigravity's failure mode is undocumented). A lone `vps-run.sh …` call skips the high and strict rules, never the critical ones:
-
-- **Critical**: filesystem destruction, disk operations, fork bombs, git history rewriting
-- **High** (default): git write ops, elevated privileges, secrets exposure, publishing/deployment, database ops
-- **Strict**: cautionary patterns (`docker system/image prune`)
+**Agent guardrails** — no regex command filter. Claude Code and Antigravity commit and push on their own, and each `git commit`/`git push` asks for confirmation (`permissions.ask`, which Claude Code honours even in `bypassPermissions`). Codex stays read-only on git through `codex/rules/git-safety.rules`. Credential reads are denied by the permission deny lists, plus `block-secret-files.js` for Antigravity, whose path rules cannot match globs.
 
 ## VSCodium
 
