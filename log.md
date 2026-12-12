@@ -256,3 +256,18 @@ installer and calls `agy plugin import claude` (also called from
 ignore rules to `.gitignore` and `.ai/.gitignore`, and removed the redundant
 installer PATH lines from `.zprofile` and `.zshrc` (`.zshenv` already sets
 `~/.local/bin`).
+
+## [2026-12-12] change | Modularize setup into common + personal / work / server profiles
+
+Replaced the Step-4-only `IS_PERSONAL_MACHINE` prompt with upfront machine
+profile selection (`lib/profiles/{common,personal,work,server}.sh`, overridable
+via `DOTFILES_PROFILE`). Common items (core CLI Brewfile, shell/SSH/Starship/
+LazyDocker symlinks, `brew-upgrade`, shared AI skills) install everywhere;
+optional `.brewfile.<profile>` merges when present. `personal` (macOS) and
+`server` (Linux homelab) enable Claude Code + Antigravity and never touch
+`~/.codex/` or `~/.agents/skills/`; `work` (macOS) enables Codex only
+(`codex-config` menu item) and never touches `~/.claude/` or `~/.gemini/`.
+`server` skips desktop symlinks/VSCodium/macOS defaults and offers `motd`.
+Non-interactive runs default to `work` on macOS (`RUN_SUDO=false`) and `server`
+on Linux (`RUN_SUDO=true`). CI gained `lib/profiles/*.sh` shellcheck and a
+profile contract test.

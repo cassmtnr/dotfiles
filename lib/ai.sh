@@ -1,29 +1,16 @@
 #!/usr/bin/env bash
 
-# Step 4 — AI tools (Claude Code, Codex CLI, Antigravity CLI). Opt-in from the menu; all user-level.
+# Step 4 — AI tools (Claude Code, Codex CLI, Antigravity CLI). Opt-in from the menu;
+# filtered by the active machine profile (personal, work, server). All user-level.
 
 # Read by post_install (install.sh)
 # shellcheck disable=SC2034
 CLAUDE_PLUGINS_PENDING=false
-IS_PERSONAL_MACHINE=false
 
-# Ask whether this is a personal machine (defaults to y on Linux homelab, n on
-# macOS so work laptops never install or link Antigravity). PERSONAL_MACHINE=1/0
-# overrides the prompt.
-confirm_personal_machine() {
-    IS_PERSONAL_MACHINE=false
-    case "${PERSONAL_MACHINE:-}" in
-        1|[Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Yy]) IS_PERSONAL_MACHINE=true; return 0 ;;
-        0|[Ff][Aa][Ll][Ss][Ee]|[Nn][Oo]|[Nn]) IS_PERSONAL_MACHINE=false; return 0 ;;
-    esac
-    local def="n"
-    if $IS_LINUX; then
-        def="y"
-    fi
-    if ui_confirm "Is this a personal machine (enables Antigravity CLI and ~/.gemini/ config)?" "$def"; then
-        IS_PERSONAL_MACHINE=true
-    fi
-}
+# Profile capability defaults (overridden by lib/profiles/<profile>.sh)
+AI_ENABLE_CLAUDE="${AI_ENABLE_CLAUDE:-false}"
+AI_ENABLE_ANTIGRAVITY="${AI_ENABLE_ANTIGRAVITY:-false}"
+AI_ENABLE_CODEX="${AI_ENABLE_CODEX:-false}"
 
 # Private repo cloned at .ai/ (gitignored here); every link below points into it
 AI_CONFIG_REPO="git@github.com:cassmtnr/ai-config.git"
@@ -112,61 +99,65 @@ antigravity_settings() {
 
 ai_symlinks() {
     log "Linking AI configuration..."
-    mkdir -p "$HOME/.claude" "$HOME/.codex" "$HOME/.codex/rules" "$HOME/.mcporter"
+    mkdir -p "$HOME/.mcporter"
 
-    # Shared (Claude Code + Codex + Antigravity)
-    link "$DOTFILES_ROOT/.ai/common/AGENTS.md"       "$HOME/.codex/AGENTS.md"
-    link "$DOTFILES_ROOT/.ai/common/skills"          "$HOME/.claude/skills"
-    local codex_skills_root="$HOME/.agents/skills"
-    # A whole-dir link here would make the per-skill links below overwrite
-    # the repo's own skills.
-    # -ef, not the readlink text: a trailing slash or relative target is the same dir
-    if [[ -L "$codex_skills_root" && "$codex_skills_root" -ef "$DOTFILES_ROOT/.ai/common/skills" ]]; then
-        rm "$codex_skills_root"
+    # Claude Code (personal + server). claude/CLAUDE.md imports ~/.claude/AGENTS.md.
+    if $AI_ENABLE_CLAUDE; then
+        mkdir -p "$HOME/.claude"
+        link "$DOTFILES_ROOT/.ai/common/AGENTS.md"       "$HOME/.claude/AGENTS.md"
+        link "$DOTFILES_ROOT/.ai/common/skills"          "$HOME/.claude/skills"
+        link "$DOTFILES_ROOT/.ai/common/hooks"           "$HOME/.claude/hooks"
+        link "$DOTFILES_ROOT/.ai/common/scripts"         "$HOME/.claude/scripts"
+        link "$DOTFILES_ROOT/.ai/claude/CLAUDE.md"       "$HOME/.claude/CLAUDE.md"
+        link "$DOTFILES_ROOT/.ai/claude/rules"           "$HOME/.claude/rules"
+        # settings.json blocks every Bash call when its hook script is missing
+        if [[ ! -f "$HOME/.claude/hooks/block-dangerous-commands.js" ]]; then
+            error "$HOME/.claude/hooks does not hold the safety hook — move it aside and re-run"
+            return 1
+        fi
+        if [[ -f "$HOME/.claude/settings.json" && ! -L "$HOME/.claude/settings.json" ]]; then
+            ui_warn "$HOME/.claude/settings.json is being replaced: its keys stop applying"
+            ui_warn "  Merge what this machine needs from settings.json.bak into .ai/claude/settings.json"
+        fi
+        link "$DOTFILES_ROOT/.ai/claude/settings.json"   "$HOME/.claude/settings.json"
+        link "$DOTFILES_ROOT/.ai/claude/config"          "$HOME/.claude/config"
     fi
-    mkdir -p "$codex_skills_root"
-    if [[ "$codex_skills_root" -ef "$DOTFILES_ROOT/.ai/common/skills" ]]; then
-        error "$codex_skills_root is the repo's skills directory — remove that link and re-run"
-        return 1
-    fi
-    move_upstream_agent_reach_skill
-    # Rex installs its stub into ~/.agents/skills itself (rex skill setup)
-    link_shared_skills "$codex_skills_root" skip-rex-stub
-    link "$DOTFILES_ROOT/.ai/common/hooks"           "$HOME/.claude/hooks"
-    link "$DOTFILES_ROOT/.ai/common/hooks"           "$HOME/.codex/hooks"
-    link "$DOTFILES_ROOT/.ai/common/scripts"         "$HOME/.claude/scripts"
 
-    # Claude Code only. claude/CLAUDE.md imports ~/.claude/AGENTS.md.
-    link "$DOTFILES_ROOT/.ai/common/AGENTS.md"       "$HOME/.claude/AGENTS.md"
-    link "$DOTFILES_ROOT/.ai/claude/CLAUDE.md"       "$HOME/.claude/CLAUDE.md"
-    link "$DOTFILES_ROOT/.ai/claude/rules"           "$HOME/.claude/rules"
-    # settings.json blocks every Bash call when its hook script is missing
-    if [[ ! -f "$HOME/.claude/hooks/block-dangerous-commands.js" ]]; then
-        error "$HOME/.claude/hooks does not hold the safety hook — move it aside and re-run"
-        return 1
-    fi
-    if [[ -f "$HOME/.claude/settings.json" && ! -L "$HOME/.claude/settings.json" ]]; then
-        ui_warn "$HOME/.claude/settings.json is being replaced: its keys stop applying"
-        ui_warn "  Merge what this machine needs from settings.json.bak into .ai/claude/settings.json"
-    fi
-    link "$DOTFILES_ROOT/.ai/claude/settings.json"   "$HOME/.claude/settings.json"
-    link "$DOTFILES_ROOT/.ai/claude/config"          "$HOME/.claude/config"
-
-    # Codex CLI only. config.toml is copied once, not linked: Codex writes
+    # Codex CLI (work only). config.toml is copied once, not linked: Codex writes
     # machine-local state into it. Codex also appends to rules/default.rules,
     # so only the curated rules file is linked.
-    link "$DOTFILES_ROOT/.ai/codex/hooks.json"           "$HOME/.codex/hooks.json"
-    link "$DOTFILES_ROOT/.ai/codex/rules/git-safety.rules" "$HOME/.codex/rules/git-safety.rules"
-    if [[ ! -e "$HOME/.codex/config.toml" ]]; then
-        cp "$DOTFILES_ROOT/.ai/codex/config.toml" "$HOME/.codex/config.toml"
-        log "Copied: $HOME/.codex/config.toml (machine-local; holds Codex-written state)"
-    elif ! cmp -s "$DOTFILES_ROOT/.ai/codex/config.toml" "$HOME/.codex/config.toml"; then
-        warning "Kept existing ~/.codex/config.toml (differs from repo) — diff and merge repo changes by hand"
+    if $AI_ENABLE_CODEX; then
+        mkdir -p "$HOME/.codex" "$HOME/.codex/rules"
+        link "$DOTFILES_ROOT/.ai/common/AGENTS.md"       "$HOME/.codex/AGENTS.md"
+        local codex_skills_root="$HOME/.agents/skills"
+        # A whole-dir link here would make the per-skill links below overwrite
+        # the repo's own skills.
+        # -ef, not the readlink text: a trailing slash or relative target is the same dir
+        if [[ -L "$codex_skills_root" && "$codex_skills_root" -ef "$DOTFILES_ROOT/.ai/common/skills" ]]; then
+            rm "$codex_skills_root"
+        fi
+        mkdir -p "$codex_skills_root"
+        if [[ "$codex_skills_root" -ef "$DOTFILES_ROOT/.ai/common/skills" ]]; then
+            error "$codex_skills_root is the repo's skills directory — remove that link and re-run"
+            return 1
+        fi
+        move_upstream_agent_reach_skill
+        # Rex installs its stub into ~/.agents/skills itself (rex skill setup)
+        link_shared_skills "$codex_skills_root" skip-rex-stub
+        link "$DOTFILES_ROOT/.ai/common/hooks"           "$HOME/.codex/hooks"
+        link "$DOTFILES_ROOT/.ai/codex/hooks.json"           "$HOME/.codex/hooks.json"
+        link "$DOTFILES_ROOT/.ai/codex/rules/git-safety.rules" "$HOME/.codex/rules/git-safety.rules"
+        if [[ ! -e "$HOME/.codex/config.toml" ]]; then
+            cp "$DOTFILES_ROOT/.ai/codex/config.toml" "$HOME/.codex/config.toml"
+            log "Copied: $HOME/.codex/config.toml (machine-local; holds Codex-written state)"
+        elif ! cmp -s "$DOTFILES_ROOT/.ai/codex/config.toml" "$HOME/.codex/config.toml"; then
+            warning "Kept existing ~/.codex/config.toml (differs from repo) — diff and merge repo changes by hand"
+        fi
     fi
 
-    # Antigravity CLI only (personal machines). Hooks load from config/hooks.json,
+    # Antigravity CLI (personal + server). Hooks load from config/hooks.json,
     # never from its settings.json.
-    if $IS_PERSONAL_MACHINE; then
+    if $AI_ENABLE_ANTIGRAVITY; then
         link "$DOTFILES_ROOT/.ai/common/AGENTS.md"           "$HOME/.gemini/AGENTS.md"
         link_shared_skills "$HOME/.gemini/config/skills"
         link "$DOTFILES_ROOT/.ai/common/hooks"               "$HOME/.gemini/config/hooks"
@@ -191,6 +182,10 @@ ai_symlinks() {
 
 # Claude Code via Homebrew cask on macOS, via npm on Linux
 install_ai_clis() {
+    if ! $AI_ENABLE_CLAUDE; then
+        ui_skip "not enabled for ${DOTFILES_PROFILE:-current} profile"
+        return 0
+    fi
     if $IS_MACOS; then
         if ! ensure_brew_path; then
             ui_skip "Homebrew not found — needed to install Claude Code"
@@ -214,9 +209,9 @@ install_ai_clis() {
 }
 
 # Import installed Claude Code plugins into Antigravity (~/.gemini/config/plugins).
-# Idempotent: agy skips already-imported plugins. Personal machines only.
+# Idempotent: agy skips already-imported plugins.
 sync_antigravity_plugins() {
-    $IS_PERSONAL_MACHINE || return 0
+    $AI_ENABLE_ANTIGRAVITY && $AI_ENABLE_CLAUDE || return 0
     command -v agy &> /dev/null || return 0
     [[ -f "$HOME/.claude/plugins/installed_plugins.json" ]] || return 0
 
@@ -226,10 +221,10 @@ sync_antigravity_plugins() {
 
 # Antigravity CLI (agy), which replaced Gemini CLI for personal Google accounts.
 # Homebrew cask on macOS; Google's installer into ~/.local/bin on Linux, told
-# to leave the shell profiles alone. Personal machines only.
+# to leave the shell profiles alone. Enabled on personal and server profiles.
 install_antigravity() {
-    if ! $IS_PERSONAL_MACHINE; then
-        ui_skip "personal machines only"
+    if ! $AI_ENABLE_ANTIGRAVITY; then
+        ui_skip "not enabled for ${DOTFILES_PROFILE:-current} profile"
         return 0
     fi
     if $IS_MACOS; then
@@ -295,8 +290,10 @@ setup_agent_reach() {
         warning "Some Agent Reach channels failed — run 'agent-reach doctor' to diagnose"
 
     move_upstream_agent_reach_skill
-    link "$DOTFILES_ROOT/.ai/common/skills/agent-reach" "$HOME/.agents/skills/agent-reach"
-    if $IS_PERSONAL_MACHINE; then
+    if $AI_ENABLE_CODEX; then
+        link "$DOTFILES_ROOT/.ai/common/skills/agent-reach" "$HOME/.agents/skills/agent-reach"
+    fi
+    if $AI_ENABLE_ANTIGRAVITY; then
         link "$DOTFILES_ROOT/.ai/common/skills/agent-reach" "$HOME/.gemini/config/skills/agent-reach"
     fi
 
@@ -345,8 +342,10 @@ setup_mattpocock_skills() {
         name="${skill##*/}"
         case " $MATTPOCOCK_SKILLS_SKIP " in *" $name "*) continue ;; esac
         link "$dir/${skill#./}" "$DOTFILES_ROOT/.ai/common/skills/$name" || return 1
-        link "$DOTFILES_ROOT/.ai/common/skills/$name" "$HOME/.agents/skills/$name" || return 1
-        if $IS_PERSONAL_MACHINE; then
+        if $AI_ENABLE_CODEX; then
+            link "$DOTFILES_ROOT/.ai/common/skills/$name" "$HOME/.agents/skills/$name" || return 1
+        fi
+        if $AI_ENABLE_ANTIGRAVITY; then
             link "$DOTFILES_ROOT/.ai/common/skills/$name" "$HOME/.gemini/config/skills/$name" || return 1
         fi
         count=$((count + 1))
@@ -379,6 +378,10 @@ ensure_claude_auth() {
 
 # Install the plugins enabled in settings.json
 setup_claude_plugins() {
+    if ! $AI_ENABLE_CLAUDE; then
+        ui_skip "not enabled for ${DOTFILES_PROFILE:-current} profile"
+        return 0
+    fi
     if ! command -v claude &> /dev/null; then
         ui_skip "Claude Code not found"
         return 0
@@ -439,6 +442,41 @@ setup_claude_plugins() {
     success "Claude Code plugins installed ($added added, $present already present)"
 }
 
+# "value:label" lines for the Step 4 menu, filtered by the active profile.
+ai_menu_options() {
+    if $AI_ENABLE_CLAUDE; then
+        echo "claude-code:Claude Code — Anthropic's AI coding CLI"
+    fi
+    if $AI_ENABLE_ANTIGRAVITY; then
+        echo "antigravity:Antigravity CLI — Google's AI coding CLI (agy), successor to Gemini CLI"
+    fi
+    if $AI_ENABLE_CODEX; then
+        echo "codex-config:Codex CLI config — rules, hooks, and shared skills (~/.codex, ~/.agents/skills)"
+    fi
+    echo "agent-reach:Agent Reach — lets the AI read Twitter/Reddit/YouTube/web links"
+    echo "mattpocock-skills:Matt Pocock's skills — TDD, specs, tickets, triage… for every CLI"
+    if $AI_ENABLE_CLAUDE; then
+        echo "claude-plugins:Claude Code plugins — extras listed in settings.json (needs a logged-in CLI)"
+    fi
+}
+
+# Human-readable target list for the ai_symlinks step line.
+ai_symlink_targets_label() {
+    local targets=()
+    if $AI_ENABLE_CLAUDE; then targets+=(".claude"); fi
+    if $AI_ENABLE_CODEX; then targets+=(".codex"); fi
+    if $AI_ENABLE_ANTIGRAVITY; then targets+=(".gemini"); fi
+    if [[ ${#targets[@]} -eq 0 ]]; then
+        echo "AI config symlinks"
+        return 0
+    fi
+    local joined="" t tilde="~"
+    for t in "${targets[@]}"; do
+        joined="${joined:+$joined, }${tilde}/${t}"
+    done
+    echo "AI config symlinks ($joined)"
+}
+
 # Step driver. A non-terminal run selects nothing.
 install_ai_tools() {
     if [[ ! -t 0 ]]; then
@@ -446,23 +484,14 @@ install_ai_tools() {
         return 0
     fi
 
-    confirm_personal_machine
+    local options=() line
+    while IFS= read -r line; do
+        [[ -n "$line" ]] && options+=("$line")
+    done < <(ai_menu_options)
 
-    local options=(
-        "claude-code:Claude Code — Anthropic's AI coding CLI"
-    )
-    if $IS_PERSONAL_MACHINE; then
-        options+=("antigravity:Antigravity CLI — Google's AI coding CLI (agy), successor to Gemini CLI")
-    fi
-    options+=(
-        "agent-reach:Agent Reach — lets the AI read Twitter/Reddit/YouTube/web links"
-        "mattpocock-skills:Matt Pocock's skills — TDD, specs, tickets, triage… for every CLI"
-        "claude-plugins:Claude Code plugins — extras listed in settings.json (needs a logged-in CLI)"
-    )
-
-    local selected=() line
+    local selected=()
     while IFS= read -r line; do selected+=("$line"); done < <(ui_choose_many \
-        "Pick AI tools to set up (space toggles, enter confirms):" \
+        "Pick AI tools to set up for ${DOTFILES_PROFILE:-this} profile (space toggles, enter confirms):" \
         "${options[@]}")
 
     if [[ ${#selected[@]} -eq 0 ]]; then
@@ -472,11 +501,7 @@ install_ai_tools() {
 
     local have_ai_repo=true
     if ensure_ai_repo; then
-        local symlink_label="AI config symlinks (~/.claude, ~/.codex)"
-        if $IS_PERSONAL_MACHINE; then
-            symlink_label="AI config symlinks (~/.claude, ~/.codex, ~/.gemini)"
-        fi
-        run_step "$symlink_label" ai_symlinks
+        run_step "$(ai_symlink_targets_label)" ai_symlinks
     else
         have_ai_repo=false
         ui_skip "AI config repo not available (see README: cassmtnr/ai-config)"
@@ -487,6 +512,7 @@ install_ai_tools() {
         case "$tool" in
             claude-code)    run_step "Claude Code CLI"        install_ai_clis ;;
             antigravity)    run_step "Antigravity CLI"        install_antigravity ;;
+            codex-config)   ;; # wired by ai_symlinks above
             agent-reach)
                 # Writes into ~/.claude/skills, which must be the symlink into .ai/
                 if ! $have_ai_repo; then

@@ -5,44 +5,39 @@
 
 create_symlinks() {
     mkdir -p "$HOME/.config"
-    mkdir -p "$HOME/.config/1Password/ssh"
     mkdir -p "$HOME/.ssh"
     mkdir -p "$HOME/.ssh/sockets"
 
-    if $IS_MACOS; then
-        mkdir -p "$HOME/Library/Application Support/VSCodium/User"
-    elif $IS_LINUX; then
-        mkdir -p "$HOME/.config/VSCodium/User"
+    # Common + active profile source:target pairs. AI CLI config lives in lib/ai.sh.
+    local symlink_pairs=() private_configs=() line
+    if declare -f common_symlinks > /dev/null; then
+        while IFS= read -r line; do [[ -n "$line" ]] && symlink_pairs+=("$line"); done < <(common_symlinks)
+    else
+        symlink_pairs=(
+            "$DOTFILES_ROOT/.zshrc:$HOME/.zshrc"
+            "$DOTFILES_ROOT/.zshenv:$HOME/.zshenv"
+            "$DOTFILES_ROOT/.zprofile:$HOME/.zprofile"
+            "$DOTFILES_ROOT/.starship:$HOME/.config/starship.toml"
+            "$DOTFILES_ROOT/.ssh/config:$HOME/.ssh/config"
+            "$DOTFILES_ROOT/.lazydocker:$HOME/.config/lazydocker"
+        )
     fi
-
-    # source:target pairs. AI CLI config lives in lib/ai.sh.
-    local symlink_pairs=(
-        "$DOTFILES_ROOT/.zshrc:$HOME/.zshrc"
-        "$DOTFILES_ROOT/.zshenv:$HOME/.zshenv"
-        "$DOTFILES_ROOT/.zprofile:$HOME/.zprofile"
-        "$DOTFILES_ROOT/.starship:$HOME/.config/starship.toml"
-        "$DOTFILES_ROOT/.ssh/config:$HOME/.ssh/config"
-        "$DOTFILES_ROOT/.1password/ssh/agent.toml:$HOME/.config/1Password/ssh/agent.toml"
-        "$DOTFILES_ROOT/.lazydocker:$HOME/.config/lazydocker"
-        "$DOTFILES_ROOT/.rex:$HOME/.config/rex"
-    )
-
-    if $IS_MACOS; then
-        symlink_pairs+=(
-            "$DOTFILES_ROOT/.vscodium/settings.json:$HOME/Library/Application Support/VSCodium/User/settings.json"
-        )
-    elif $IS_LINUX; then
-        symlink_pairs+=(
-            "$DOTFILES_ROOT/.vscodium/settings.json:$HOME/.config/VSCodium/User/settings.json"
-        )
+    if declare -f profile_symlinks > /dev/null; then
+        while IFS= read -r line; do [[ -n "$line" ]] && symlink_pairs+=("$line"); done < <(profile_symlinks)
     fi
 
     # Linked only when present in the repo
-    local private_configs=(
-        "$DOTFILES_ROOT/.zshrc.local:$HOME/.zshrc.local"
-        "$DOTFILES_ROOT/.ssh/config.local:$HOME/.ssh/config.local"
-        "$DOTFILES_ROOT/.ssh/config.work:$HOME/.ssh/config.work"
-    )
+    if declare -f common_private_configs > /dev/null; then
+        while IFS= read -r line; do [[ -n "$line" ]] && private_configs+=("$line"); done < <(common_private_configs)
+    else
+        private_configs=(
+            "$DOTFILES_ROOT/.zshrc.local:$HOME/.zshrc.local"
+            "$DOTFILES_ROOT/.ssh/config.local:$HOME/.ssh/config.local"
+        )
+    fi
+    if declare -f profile_private_configs > /dev/null; then
+        while IFS= read -r line; do [[ -n "$line" ]] && private_configs+=("$line"); done < <(profile_private_configs)
+    fi
 
     # A machine's own login-shell lines keep loading: .zprofile sources this
     if [[ -f "$HOME/.zprofile" && ! -L "$HOME/.zprofile" && ! -e "$HOME/.zprofile.local" ]]; then
@@ -51,13 +46,17 @@ create_symlinks() {
     fi
 
     local pair
-    for pair in "${private_configs[@]}"; do
-        [[ -f "${pair%:*}" ]] || continue
-        link "${pair%:*}" "${pair#*:}" || return 1
-    done
-    for pair in "${symlink_pairs[@]}"; do
-        link "${pair%:*}" "${pair#*:}" || return 1
-    done
+    if [[ ${#private_configs[@]} -gt 0 ]]; then
+        for pair in "${private_configs[@]}"; do
+            [[ -f "${pair%:*}" ]] || continue
+            link "${pair%:*}" "${pair#*:}" || return 1
+        done
+    fi
+    if [[ ${#symlink_pairs[@]} -gt 0 ]]; then
+        for pair in "${symlink_pairs[@]}"; do
+            link "${pair%:*}" "${pair#*:}" || return 1
+        done
+    fi
 
     # ssh refuses group/world-readable configs, which breaks every ssh call.
     # config.* also matches the .bak copies link leaves. Unmatched globs fail

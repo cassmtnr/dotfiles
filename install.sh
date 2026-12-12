@@ -6,34 +6,32 @@ set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
 source "$DOTFILES_ROOT/lib/ui.sh"
+source "$DOTFILES_ROOT/lib/profiles/common.sh"
 source "$DOTFILES_ROOT/lib/install.sh"
 source "$DOTFILES_ROOT/lib/configure.sh"
 source "$DOTFILES_ROOT/lib/extras.sh"
 source "$DOTFILES_ROOT/lib/ai.sh"
 
-# Whether admin steps run. Default: yes on Linux, no on macOS; confirm_sudo asks.
-if $IS_LINUX; then
-    RUN_SUDO=true
-else
-    RUN_SUDO=false
-fi
+# Whether admin steps run. Set by select_profile (from the profile default), then confirmed.
+RUN_SUDO=false
 
 show_help() {
     cat << EOF
 Usage: $(basename "$0")
 
-Set up this machine in four steps:
-  1. Install software (shell, dev toolchain, apps) from .brewfile.
-     GUI apps are Homebrew casks — installed on macOS, skipped on Linux.
-  2. Apply personal configuration (symlinks, user-level defaults)
-  3. Optional extras picked from a checkbox menu — anything that needs
-     sudo/admin says so in its label and only runs if you select it
-  4. AI tools picked from a checkbox menu — Claude Code, Antigravity CLI,
-     Codex config, agent-reach, plugins. Nothing is pre-selected.
+Set up this machine in four steps for the selected profile (personal, work,
+or server, on top of a shared common layer; override with DOTFILES_PROFILE):
+  1. Install software (shell, dev toolchain, apps) from .brewfile (plus optional
+     .brewfile.<profile>). GUI casks install on macOS, skipped on Linux.
+  2. Apply common and profile configuration (symlinks, user-level defaults)
+  3. Optional extras picked from a checkbox menu — filtered by profile; anything
+     that needs sudo/admin says so in its label and only runs if you select it
+  4. AI tools picked from a checkbox menu — filtered by profile (Claude Code +
+     Antigravity on personal/server; Codex on work). Nothing is pre-selected.
 
 Steps 3 and 4 are skipped without a terminal, so a plain or non-interactive
-install (piped over SSH, CI) sets up no extras and no AI, and only asks for
-sudo where the platform default allows it (Linux yes, macOS no).
+install (piped over SSH, CI) picks the safest OS profile (work on macOS, server
+on Linux), sets up no extras and no AI, and uses that profile's sudo default.
 
 Options:
   -v, --verbose   Show full command output instead of one line per step
@@ -127,6 +125,8 @@ main() {
     parse_args "$@"
 
     ui_header "Dotfiles setup — $(os_label)"
+    select_profile || exit 1
+    log "Machine profile: $DOTFILES_PROFILE"
     if $IS_LINUX; then
         log "GUI apps (VSCodium, Chrome, …) are macOS-only — skipped here"
     fi
@@ -143,10 +143,9 @@ main() {
     run_step "Apps and CLI tools from .brewfile"                 install_packages
     run_step "Node.js via NVM"                                   setup_nodejs
 
-    ui_header "Step 2/4 — personal configuration"
+    ui_header "Step 2/4 — configuration ($DOTFILES_PROFILE)"
     run_step "Symlink dotfiles into \$HOME"        create_symlinks
-    run_step "VSCodium extension sync"             sync_vscodium_extensions
-    run_step "macOS defaults (user-level)"         apply_macos_defaults false
+    profile_configure
     run_step "Zsh as default shell"                set_default_shell
 
     ui_header "Step 3/4 — optional extras"

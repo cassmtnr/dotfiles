@@ -2,16 +2,24 @@
 
 # Step 3 — optional extras, each independently selectable
 
-# "name:description" lines. To add one: a line here, a case in run_extra,
-# and an extra_<name> function.
+# "name:description" lines. Common extras plus the active profile's extras
+# (falls back to OS checks when sourced standalone without a profile).
 extras_available() {
-    echo "brew-upgrade:Upgrade Homebrew formulas — install.sh only installs; slow off the default prefix"
-    if $IS_MACOS; then
-        echo "icons:Custom app icons — nicer VSCodium icon in the Dock (admin on managed Macs)"
-        echo "macos-admin:System-wide macOS tweaks — settings that need admin/sudo"
+    if declare -f common_extras > /dev/null; then
+        common_extras
+    else
+        echo "brew-upgrade:Upgrade Homebrew formulas — install.sh only installs; slow off the default prefix"
     fi
-    if $IS_LINUX; then
-        echo "motd:Server welcome screen — custom message on SSH login (sudo)"
+    if [[ -n "${DOTFILES_PROFILE:-}" ]] && declare -f profile_extras > /dev/null; then
+        profile_extras
+    else
+        if $IS_MACOS; then
+            echo "icons:Custom app icons — nicer VSCodium icon in the Dock (admin on managed Macs)"
+            echo "macos-admin:System-wide macOS tweaks — settings that need admin/sudo"
+        fi
+        if $IS_LINUX; then
+            echo "motd:Server welcome screen — custom message on SSH login (sudo)"
+        fi
     fi
 }
 
@@ -145,16 +153,21 @@ extra_brew_upgrade() {
         return 0
     fi
 
-    local file="$DOTFILES_ROOT/.brewfile"
-    if [[ ! -f "$file" ]]; then
-        ui_skip "Brewfile not found: $file"
+    local stream=""
+    if declare -f emit_brewfile > /dev/null; then
+        stream="$(emit_brewfile || true)"
+    elif [[ -f "$DOTFILES_ROOT/.brewfile" ]]; then
+        stream="$(cat "$DOTFILES_ROOT/.brewfile")"
+    fi
+    if [[ -z "$stream" ]]; then
+        ui_skip "Brewfile not found: $DOTFILES_ROOT/.brewfile"
         return 0
     fi
 
     export HOMEBREW_NO_ENV_HINTS=1   # keep the spinner showing real progress
     log "Upgrading Brewfile formulas (this compiles anything without a bottle for $HOMEBREW_PREFIX)..."
     # Formulas only: cask upgrades can need sudo, whose prompt is invisible under the spinner
-    grep -v '^cask[[:space:]]' "$file" | brew bundle install --upgrade --file=- || return 1
+    printf '%s\n' "$stream" | grep -v '^cask[[:space:]]' | brew bundle install --upgrade --file=- || return 1
 
     hash -r
 }

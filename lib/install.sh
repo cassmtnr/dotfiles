@@ -141,13 +141,15 @@ for f in formulae:
 ' "$tag" "${HOMEBREW_PREFIX}/Cellar" 2> /dev/null
 }
 
-# Print the Brewfile's casks that install a .pkg. Homebrew runs those through
+# Print the Brewfiles' casks that install a .pkg. Homebrew runs those through
 # sudo, and its password prompt is invisible under run_step's spinner.
 pkg_casks() {
-    local casks=() name
-    while IFS= read -r name; do
-        [[ -n "$name" ]] && casks+=("$name")
-    done < <(HOMEBREW_NO_AUTO_UPDATE=1 brew bundle list --cask --file="$1" 2> /dev/null)
+    local casks=() bf name
+    for bf in "$@"; do
+        while IFS= read -r name; do
+            [[ -n "$name" ]] && casks+=("$name")
+        done < <(HOMEBREW_NO_AUTO_UPDATE=1 brew bundle list --cask --file="$bf" 2> /dev/null)
+    done
     [[ ${#casks[@]} -gt 0 ]] || return 0
     brew info --cask --json=v2 "${casks[@]}" 2> /dev/null \
         | jq -r '.casks[] | select(any(.artifacts[]; has("pkg"))) | .token'
@@ -159,9 +161,14 @@ install_packages() {
         return 0
     fi
 
-    local file="$DOTFILES_ROOT/.brewfile"
-    if [[ ! -f "$file" ]]; then
-        ui_skip "Brewfile not found: $file"
+    local files=() bf
+    if declare -f profile_brewfiles > /dev/null; then
+        while IFS= read -r bf; do [[ -n "$bf" ]] && files+=("$bf"); done < <(profile_brewfiles)
+    elif [[ -f "$DOTFILES_ROOT/.brewfile" ]]; then
+        files+=("$DOTFILES_ROOT/.brewfile")
+    fi
+    if [[ ${#files[@]} -eq 0 ]]; then
+        ui_skip "Brewfile not found: $DOTFILES_ROOT/.brewfile"
         return 0
     fi
 
@@ -172,19 +179,19 @@ install_packages() {
     if $IS_MACOS && ! $RUN_SUDO; then
         while IFS= read -r name; do
             [[ -n "$name" ]] && admin_casks+=("$name")
-        done < <(pkg_casks "$file")
+        done < <(pkg_casks "${files[@]}")
     fi
 
     # --no-upgrade: off the default prefix an upgrade recompiles; upgrading is
     # the "brew-upgrade" extra
     if $IS_LINUX; then
-        grep -v '^cask[[:space:]]' "$file" | brew bundle install --no-upgrade --file=- || return 1
+        cat "${files[@]}" | grep -v '^cask[[:space:]]' | brew bundle install --no-upgrade --file=- || return 1
     elif [[ ${#admin_casks[@]} -gt 0 ]]; then
         ui_warn "Skipped casks with .pkg installers (need admin): ${admin_casks[*]}"
-        grep -vF -f <(printf 'cask "%s"\n' "${admin_casks[@]}") "$file" \
+        cat "${files[@]}" | grep -vF -f <(printf 'cask "%s"\n' "${admin_casks[@]}") \
             | brew bundle install --no-upgrade --file=- || return 1
     else
-        brew bundle install --no-upgrade --file="$file" || return 1
+        cat "${files[@]}" | brew bundle install --no-upgrade --file=- || return 1
     fi
 
     hash -r
@@ -193,14 +200,21 @@ install_packages() {
 # Warn which formulas will compile. Call outside run_step so the output stays
 # visible. Never fails.
 warn_about_source_builds() {
-    local file="$DOTFILES_ROOT/.brewfile" formulas=() slow=() name
+    local files=() formulas=() slow=() bf name
 
     ensure_brew_path || return 0
-    [[ -f "$file" ]] || return 0
+    if declare -f profile_brewfiles > /dev/null; then
+        while IFS= read -r bf; do [[ -n "$bf" ]] && files+=("$bf"); done < <(profile_brewfiles)
+    elif [[ -f "$DOTFILES_ROOT/.brewfile" ]]; then
+        files+=("$DOTFILES_ROOT/.brewfile")
+    fi
+    [[ ${#files[@]} -gt 0 ]] || return 0
 
-    while IFS= read -r name; do
-        [[ -n "$name" ]] && formulas+=("$name")
-    done < <(HOMEBREW_NO_AUTO_UPDATE=1 brew bundle list --formula --file="$file" 2> /dev/null)
+    for bf in "${files[@]}"; do
+        while IFS= read -r name; do
+            [[ -n "$name" ]] && formulas+=("$name")
+        done < <(HOMEBREW_NO_AUTO_UPDATE=1 brew bundle list --formula --file="$bf" 2> /dev/null)
+    done
     [[ ${#formulas[@]} -gt 0 ]] || return 0
 
     while IFS= read -r name; do

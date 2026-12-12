@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: shellcheck
-        run: shellcheck install.sh update.sh lib/*.sh .defaults capture-setting.sh .motd/*
+        run: shellcheck install.sh update.sh lib/*.sh lib/profiles/*.sh .defaults capture-setting.sh .motd/*
 
       # Linux OpenSSH terminates on an unknown keyword rather than warning, so
       # a macOS-only option reaching a server breaks every ssh call on it.
@@ -90,6 +90,37 @@ jobs:
             install_extras > /dev/null 2>&1
             grep -q run_step "$ORDER" && fail "step ran despite refused auth"
             rm -f "$ORDER"' < /dev/null
+      - name: profiles contract (common + personal / work / server)
+        run: |
+          bash -c 'set -euo pipefail
+            source lib/common.sh; source lib/ui.sh; source lib/profiles/common.sh
+            source lib/extras.sh; source lib/ai.sh
+            fail() { echo "CONTRACT FAILED: $1" >&2; exit 1; }
+
+            IS_MACOS=true; IS_LINUX=false
+            load_profile personal
+            $AI_ENABLE_CLAUDE && $AI_ENABLE_ANTIGRAVITY && ! $AI_ENABLE_CODEX \
+              || fail "personal AI flags wrong"
+            ai_menu_options | grep -q "^claude-code:" || fail "personal missing claude-code"
+            ai_menu_options | grep -q "^antigravity:" || fail "personal missing antigravity"
+            ! ai_menu_options | grep -q "^codex-config:" || fail "personal must omit codex-config"
+
+            load_profile work
+            ! $AI_ENABLE_CLAUDE && ! $AI_ENABLE_ANTIGRAVITY && $AI_ENABLE_CODEX \
+              || fail "work AI flags wrong"
+            ! $RUN_SUDO || fail "work must default RUN_SUDO=false"
+            ai_menu_options | grep -q "^codex-config:" || fail "work missing codex-config"
+            ! ai_menu_options | grep -q "^claude-code:" || fail "work must omit claude-code"
+            ! ai_menu_options | grep -q "^antigravity:" || fail "work must omit antigravity"
+            ! ai_menu_options | grep -q "^claude-plugins:" || fail "work must omit claude-plugins"
+
+            IS_MACOS=false; IS_LINUX=true
+            load_profile server
+            $AI_ENABLE_CLAUDE && $AI_ENABLE_ANTIGRAVITY && ! $AI_ENABLE_CODEX \
+              || fail "server AI flags wrong"
+            $RUN_SUDO || fail "server must default RUN_SUDO=true"
+            extras_available | grep -q "^motd:" || fail "server missing motd extra"
+            ! extras_available | grep -q "^macos-admin:" || fail "server must omit macos-admin"' < /dev/null
 
       - name: install (safe defaults)
         run: ./install.sh

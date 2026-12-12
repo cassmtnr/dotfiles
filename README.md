@@ -6,16 +6,22 @@
 
 ## Installation
 
-Setup runs in four steps, all driven by interactive menus (arrow keys to move,
-space to toggle, enter to confirm):
+Setup picks a machine profile up front (**`personal`**, **`work`**, or **`server`**,
+built on a shared common layer; override with `DOTFILES_PROFILE=personal|work|server`),
+then runs four steps driven by interactive menus (arrow keys to move, space to
+toggle, enter to confirm):
 
-1. **Install software** — shell, dev toolchain, and apps from `.brewfile`
-2. **Apply personal configuration** — symlinks, user-level defaults (always runs)
-3. **Extras** — optional perks in a checkbox menu; anything that needs
+1. **Install software** — shell, dev toolchain, and apps from `.brewfile` (plus
+   optional `.brewfile.<profile>` when present)
+2. **Apply configuration** — common symlinks plus profile-specific symlinks and
+   defaults (VSCodium/Rex/1Password/macOS defaults on `personal` and `work`;
+   headless SSH checks on `server`)
+3. **Extras** — optional perks filtered by profile; anything that needs
    sudo/admin says so in its label
-4. **AI tools** — optional checkbox menu (`claude-code`, `antigravity`,
-   `agent-reach`, `mattpocock-skills`, `claude-plugins`); any pick also links
-   the Claude Code, Codex and Antigravity config. See [AI setup](#ai-setup)
+4. **AI tools** — optional checkbox menu filtered by profile (`claude-code`,
+   `antigravity`, `claude-plugins` on `personal` and `server`; `codex-config`
+   on `work`; `agent-reach` and `mattpocock-skills` on all). See
+   [AI setup](#ai-setup)
 
 ```bash
 git clone https://github.com/cassmtnr/dotfiles.git ~/dotfiles
@@ -110,10 +116,15 @@ dotfiles/
 ├── lib/
 │   ├── common.sh              # OS detection, logging, linking, Homebrew PATH
 │   ├── ui.sh                  # Terminal UI: menus, confirms, step runner — see UI.md
+│   ├── profiles/              # Machine profile modules layered on top of common
+│   │   ├── common.sh          # Shared symlinks, extras, Brewfile helpers, profile picker
+│   │   ├── personal.sh        # Personal macOS: apps, Claude Code + Antigravity
+│   │   ├── work.sh            # Work macOS: user-level defaults, apps, Codex only
+│   │   └── server.sh          # Linux homelab: headless CLI, MOTD, Claude Code + Antigravity
 │   ├── install.sh             # Step 1: software installation
-│   ├── configure.sh           # Step 2: symlinks, VSCodium, user-level defaults, shell
+│   ├── configure.sh           # Step 2: symlinks, profile hooks, default shell
 │   ├── extras.sh              # Step 3: optional perks (sudo/admin needs labeled)
-│   └── ai.sh                  # Step 4: AI tools (Claude Code, Codex, Antigravity, agent-reach) — opt-in
+│   └── ai.sh                  # Step 4: AI tools filtered by profile — opt-in
 ├── .editorconfig              # Cross-editor coding standards
 ├── .zshrc                     # Shell configuration
 ├── .zshrc.local.example       # Template for machine-specific overrides
@@ -188,24 +199,29 @@ and point Claude at `UI.md`.
 
 AI tooling is **step 4 of `./install.sh`** — an opt-in checkbox menu, with
 nothing pre-selected and skipped without a terminal, so a plain or
-non-interactive install sets up none of it. Before the menu opens, step 4 asks
-whether this is a personal machine (defaults to no on macOS, yes on Linux;
-`PERSONAL_MACHINE=1` or `0` overrides the prompt). Work machines omit
-`antigravity` from the menu and skip all `~/.gemini/` linking and permission
-merges. Re-run `./install.sh` and select what you want in the AI step:
+non-interactive install sets up none of it. The menu and symlinks follow the
+machine profile selected at startup:
 
-- **`claude-code`** — installs Claude Code. Any pick here also links the AI
-  config into `~/.claude/`, `~/.codex/` (and `~/.gemini/` on personal machines)
-- **`antigravity`** *(personal machines only)* — installs Antigravity CLI
-  (`agy`), Google's successor to Gemini CLI: Homebrew cask on macOS, Google's
-  installer on Linux (idempotent via `command -v agy`), and imports installed
+- **`personal` & `server`**: enables **Claude Code** (`~/.claude/`) and
+  **Antigravity CLI** (`~/.gemini/`), omits Codex (`~/.codex/`, `~/.agents/skills/`)
+- **`work`**: enables **Codex CLI** (`~/.codex/`, `~/.agents/skills/`), omits
+  Claude Code and Antigravity (`~/.claude/` and `~/.gemini/` are never touched)
+
+Re-run `./install.sh` and select what you want in the AI step:
+
+- **`claude-code`** *(`personal`, `server`)* — installs Claude Code (Homebrew
+  cask on macOS, npm on Linux)
+- **`antigravity`** *(`personal`, `server`)* — installs Antigravity CLI (`agy`,
+  Homebrew cask on macOS, Google's installer on Linux) and imports installed
   Claude Code plugins via `agy plugin import claude`
-- **`agent-reach`** — internet access channels for AI CLIs
-- **`mattpocock-skills`** — [mattpocock/skills](https://github.com/mattpocock/skills)
-  at a pinned commit (`MATTPOCOCK_SKILLS_SHA` in `lib/ai.sh`), linked for
-  Claude Code, Codex, and (on personal machines) Antigravity
-- **`claude-plugins`** — Claude Code plugins (needs a logged-in CLI); on
-  personal machines with `agy` installed, also syncs them into Antigravity
+- **`codex-config`** *(`work`)* — links Codex rules, hooks, `config.toml`, and
+  shared skills without requiring extra tools
+- **`agent-reach`** *(all profiles)* — internet access channels for AI CLIs
+- **`mattpocock-skills`** *(all profiles)* — [mattpocock/skills](https://github.com/mattpocock/skills)
+  at a pinned commit (`MATTPOCOCK_SKILLS_SHA` in `lib/ai.sh`), linked for the
+  CLIs enabled by the active profile
+- **`claude-plugins`** *(`personal`, `server`)* — Claude Code plugins (needs a
+  logged-in CLI); when `agy` is installed, also syncs them into Antigravity
 
 It's all user-level (no sudo) and idempotent — re-run to update or add more.
 
