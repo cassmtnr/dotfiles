@@ -104,8 +104,6 @@ jobs:
             ai_menu_options | grep -q "^claude-code:" || fail "personal missing claude-code"
             ai_menu_options | grep -q "^antigravity:" || fail "personal missing antigravity"
             ! ai_menu_options | grep -q "^codex-config:" || fail "personal must omit codex-config"
-            emit_brewfile | grep -q "brew \"jq\"" || fail "personal missing common brew"
-            emit_brewfile | grep -q "cask \"vscodium\"" || fail "personal missing macOS casks"
 
             load_profile work
             ! $AI_ENABLE_CLAUDE && ! $AI_ENABLE_ANTIGRAVITY && $AI_ENABLE_CODEX \
@@ -115,8 +113,6 @@ jobs:
             ! ai_menu_options | grep -q "^claude-code:" || fail "work must omit claude-code"
             ! ai_menu_options | grep -q "^antigravity:" || fail "work must omit antigravity"
             ! ai_menu_options | grep -q "^claude-plugins:" || fail "work must omit claude-plugins"
-            emit_brewfile | grep -q "brew \"jq\"" || fail "work missing common brew"
-            emit_brewfile | grep -q "cask \"vscodium\"" || fail "work missing macOS casks"
 
             IS_MACOS=false; IS_LINUX=true
             load_profile server
@@ -124,9 +120,7 @@ jobs:
               || fail "server AI flags wrong"
             $RUN_SUDO || fail "server must default RUN_SUDO=true"
             extras_available | grep -q "^motd:" || fail "server missing motd extra"
-            ! extras_available | grep -q "^macos-admin:" || fail "server must omit macos-admin"
-            emit_brewfile | grep -q "brew \"jq\"" || fail "server missing common brew"
-            ! emit_brewfile | grep -q "^cask " || fail "server must include no casks"' < /dev/null
+            ! extras_available | grep -q "^macos-admin:" || fail "server must omit macos-admin"' < /dev/null
 
       - name: install (safe defaults)
         run: ./install.sh

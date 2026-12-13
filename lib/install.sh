@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
-# Step 1 — install software from brew/common.Brewfile + brew/<profile>.Brewfile
-# (casks skipped on Linux). Callers set RUN_SUDO before these run.
+# Step 1 — install software from .brewfile (casks skipped on Linux).
+# Callers set RUN_SUDO before these run.
 
 install_deps() {
     log "Checking system dependencies..."
@@ -164,11 +164,11 @@ install_packages() {
     local files=() bf
     if declare -f profile_brewfiles > /dev/null; then
         while IFS= read -r bf; do [[ -n "$bf" ]] && files+=("$bf"); done < <(profile_brewfiles)
-    elif [[ -f "$DOTFILES_ROOT/brew/common.Brewfile" ]]; then
-        files+=("$DOTFILES_ROOT/brew/common.Brewfile")
+    elif [[ -f "$DOTFILES_ROOT/.brewfile" ]]; then
+        files+=("$DOTFILES_ROOT/.brewfile")
     fi
     if [[ ${#files[@]} -eq 0 ]]; then
-        ui_skip "Brewfile not found: $DOTFILES_ROOT/brew/common.Brewfile"
+        ui_skip "Brewfile not found: $DOTFILES_ROOT/.brewfile"
         return 0
     fi
 
@@ -185,13 +185,13 @@ install_packages() {
     # --no-upgrade: off the default prefix an upgrade recompiles; upgrading is
     # the "brew-upgrade" extra
     if $IS_LINUX; then
-        awk 1 "${files[@]}" | grep -v '^cask[[:space:]]' | brew bundle install --no-upgrade --file=- || return 1
+        cat "${files[@]}" | grep -v '^cask[[:space:]]' | brew bundle install --no-upgrade --file=- || return 1
     elif [[ ${#admin_casks[@]} -gt 0 ]]; then
         ui_warn "Skipped casks with .pkg installers (need admin): ${admin_casks[*]}"
-        awk 1 "${files[@]}" | grep -vF -f <(printf 'cask "%s"\n' "${admin_casks[@]}") \
+        cat "${files[@]}" | grep -vF -f <(printf 'cask "%s"\n' "${admin_casks[@]}") \
             | brew bundle install --no-upgrade --file=- || return 1
     else
-        awk 1 "${files[@]}" | brew bundle install --no-upgrade --file=- || return 1
+        cat "${files[@]}" | brew bundle install --no-upgrade --file=- || return 1
     fi
 
     hash -r
@@ -205,8 +205,8 @@ warn_about_source_builds() {
     ensure_brew_path || return 0
     if declare -f profile_brewfiles > /dev/null; then
         while IFS= read -r bf; do [[ -n "$bf" ]] && files+=("$bf"); done < <(profile_brewfiles)
-    elif [[ -f "$DOTFILES_ROOT/brew/common.Brewfile" ]]; then
-        files+=("$DOTFILES_ROOT/brew/common.Brewfile")
+    elif [[ -f "$DOTFILES_ROOT/.brewfile" ]]; then
+        files+=("$DOTFILES_ROOT/.brewfile")
     fi
     [[ ${#files[@]} -gt 0 ]] || return 0
 

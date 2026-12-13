@@ -156,11 +156,11 @@ extra_brew_upgrade() {
     local stream=""
     if declare -f emit_brewfile > /dev/null; then
         stream="$(emit_brewfile || true)"
-    elif [[ -f "$DOTFILES_ROOT/brew/common.Brewfile" ]]; then
-        stream="$(cat "$DOTFILES_ROOT/brew/common.Brewfile")"
+    elif [[ -f "$DOTFILES_ROOT/.brewfile" ]]; then
+        stream="$(cat "$DOTFILES_ROOT/.brewfile")"
     fi
     if [[ -z "$stream" ]]; then
-        ui_skip "Brewfile not found: $DOTFILES_ROOT/brew/common.Brewfile"
+        ui_skip "Brewfile not found: $DOTFILES_ROOT/.brewfile"
         return 0
     fi
 

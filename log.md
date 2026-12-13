@@ -271,12 +271,3 @@ optional `.brewfile.<profile>` merges when present. `personal` (macOS) and
 Non-interactive runs default to `work` on macOS (`RUN_SUDO=false`) and `server`
 on Linux (`RUN_SUDO=true`). CI gained `lib/profiles/*.sh` shellcheck and a
 profile contract test.
-
-## [2026-12-13] change | Split .brewfile into per-profile files under brew/
-
-Replaced the single `.brewfile` with `brew/common.Brewfile` (28 shared CLI
-formulas) plus `brew/{personal,work,server}.Brewfile`, mirroring
-`lib/profiles/`. `personal` and `work` each carry the macOS utilities and
-casks so packages can diverge per machine without touching scripts; `server`
-holds Linux-only formulas (no casks). `profile_brewfiles`, `emit_brewfile`,
-`lib/install.sh`, `lib/extras.sh`, CI, and docs updated accordingly.
