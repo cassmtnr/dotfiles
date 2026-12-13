@@ -15,29 +15,31 @@ AI_ENABLE_ANTIGRAVITY=false
 # shellcheck disable=SC2034
 AI_ENABLE_CODEX=false
 
-# Print "value:label" choices ordered with the safest OS default first
-# (ui_choose picks the first item on Enter or without a TTY).
+# Print "value:label" choices in fixed order: 1) personal, 2) work, 3) server.
 profile_choices() {
-    if $IS_LINUX; then
-        echo "server:Server — Linux homelab (CLI tools, MOTD, Claude Code + Antigravity)"
-        echo "personal:Personal — macOS personal machine (apps, Claude Code + Antigravity)"
-        echo "work:Work — macOS work laptop (apps, Codex only)"
-    else
-        echo "work:Work — macOS work laptop (apps, Codex only)"
-        echo "personal:Personal — macOS personal machine (apps, Claude Code + Antigravity)"
-        echo "server:Server — Linux homelab (CLI tools, MOTD, Claude Code + Antigravity)"
-    fi
+    echo "personal:Personal — macOS personal machine (apps, Claude Code + Antigravity)"
+    echo "work:Work — macOS work laptop (apps, Codex only)"
+    echo "server:Server — Linux homelab (CLI tools, MOTD, Claude Code + Antigravity)"
 }
 
 # Prompt once for DOTFILES_PROFILE (or accept a valid env override), then load it.
+# Non-interactive runs pick the safest OS default (server on Linux, work on macOS).
 select_profile() {
     local chosen="${DOTFILES_PROFILE:-}"
     case "$chosen" in
         personal|work|server) ;;
         "")
-            local choices=() line
-            while IFS= read -r line; do choices+=("$line"); done < <(profile_choices)
-            chosen="$(ui_choose "Select machine profile:" "${choices[@]}")" || return 1
+            if [[ ! -t 0 ]]; then
+                if $IS_LINUX; then
+                    chosen="server"
+                else
+                    chosen="work"
+                fi
+            else
+                local choices=() line
+                while IFS= read -r line; do choices+=("$line"); done < <(profile_choices)
+                chosen="$(ui_choose "Select machine profile:" "${choices[@]}")" || return 1
+            fi
             ;;
         *)
             error "Unknown DOTFILES_PROFILE: $chosen (expected: personal, work, or server)"
