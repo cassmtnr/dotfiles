@@ -99,22 +99,22 @@ common_extras() {
     echo "brew-upgrade:Upgrade Homebrew formulas — install.sh only installs; slow off the default prefix"
 }
 
-# Print the active Brewfile paths (common .brewfile plus optional .brewfile.<profile>).
+# Print the active Brewfile paths (brew/common.Brewfile plus brew/<profile>.Brewfile).
 profile_brewfiles() {
-    if [[ -f "$DOTFILES_ROOT/.brewfile" ]]; then
-        echo "$DOTFILES_ROOT/.brewfile"
+    if [[ -f "$DOTFILES_ROOT/brew/common.Brewfile" ]]; then
+        echo "$DOTFILES_ROOT/brew/common.Brewfile"
     fi
-    if [[ -n "${DOTFILES_PROFILE:-}" && -f "$DOTFILES_ROOT/.brewfile.$DOTFILES_PROFILE" ]]; then
-        echo "$DOTFILES_ROOT/.brewfile.$DOTFILES_PROFILE"
+    if [[ -n "${DOTFILES_PROFILE:-}" && -f "$DOTFILES_ROOT/brew/$DOTFILES_PROFILE.Brewfile" ]]; then
+        echo "$DOTFILES_ROOT/brew/$DOTFILES_PROFILE.Brewfile"
     fi
 }
 
-# Stream the common .brewfile plus optional .brewfile.<profile>.
+# Stream the active Brewfiles with newline boundaries between files.
 emit_brewfile() {
     local files=() f
     while IFS= read -r f; do
         [[ -n "$f" ]] && files+=("$f")
     done < <(profile_brewfiles)
     [[ ${#files[@]} -gt 0 ]] || return 1
-    cat "${files[@]}"
+    awk 1 "${files[@]}"
 }

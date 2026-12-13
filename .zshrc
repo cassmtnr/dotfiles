@@ -107,7 +107,7 @@ else
     unset zle_bracketed_paste
 fi
 
-# Python (version matches .brewfile)
+# Python (version matches brew/common.Brewfile)
 if [[ -n "$HOMEBREW_PREFIX" && -d "$HOMEBREW_PREFIX/opt/python@3.13/libexec/bin" ]]; then
     export PATH="$HOMEBREW_PREFIX/opt/python@3.13/libexec/bin:$PATH"
 fi

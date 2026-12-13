@@ -11,8 +11,8 @@ built on a shared common layer; override with `DOTFILES_PROFILE=personal|work|se
 then runs four steps driven by interactive menus (arrow keys to move, space to
 toggle, enter to confirm):
 
-1. **Install software** — shell, dev toolchain, and apps from `.brewfile` (plus
-   optional `.brewfile.<profile>` when present)
+1. **Install software** — shell, dev toolchain, and apps from
+   `brew/common.Brewfile` + `brew/<profile>.Brewfile`
 2. **Apply configuration** — common symlinks plus profile-specific symlinks and
    defaults (VSCodium/Rex/1Password/macOS defaults on `personal` and `work`;
    headless SSH checks on `server`)
@@ -27,7 +27,7 @@ toggle, enter to confirm):
 git clone https://github.com/cassmtnr/dotfiles.git ~/dotfiles
 cd ~/dotfiles
 
-# Review .brewfile, .aliases, .functions, and .defaults first.
+# Review brew/, .aliases, .functions, and .defaults first.
 ./install.sh
 ```
 
@@ -65,7 +65,7 @@ platform.
 
 | Extra | Privileges |
 |---|---|
-| `brew-upgrade` | none — upgrades the `.brewfile` formulas (casks self-update) |
+| `brew-upgrade` | none — upgrades the active `brew/` formulas (casks self-update) |
 | `icons` (macOS) | writes to the app bundle — admin if it sits in /Applications |
 | `macos-admin` (macOS) | **needs admin** — system-level `defaults write` |
 | `motd` (Linux) | **needs sudo** — installs to /etc/update-motd.d |
@@ -112,7 +112,11 @@ live in `install.sh` (idempotent; re-select step 4 for AI tooling).
 dotfiles/
 ├── install.sh                 # Setup in four steps: install / configure / extras / ai-tools
 ├── update.sh                  # Pull this repo + .ai on main (refresh via install.sh)
-├── .brewfile                  # Homebrew packages (casks skipped on Linux)
+├── brew/
+│   ├── common.Brewfile        # Cross-platform CLI tools (all profiles)
+│   ├── personal.Brewfile      # Personal macOS utilities and casks
+│   ├── work.Brewfile          # Work macOS utilities and casks
+│   └── server.Brewfile        # Linux homelab-only formulas (no casks)
 ├── lib/
 │   ├── common.sh              # OS detection, logging, linking, Homebrew PATH
 │   ├── ui.sh                  # Terminal UI: menus, confirms, step runner — see UI.md

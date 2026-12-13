@@ -21,8 +21,8 @@ Usage: $(basename "$0")
 
 Set up this machine in four steps for the selected profile (personal, work,
 or server, on top of a shared common layer; override with DOTFILES_PROFILE):
-  1. Install software (shell, dev toolchain, apps) from .brewfile (plus optional
-     .brewfile.<profile>). GUI casks install on macOS, skipped on Linux.
+  1. Install software (shell, dev toolchain, apps) from brew/common.Brewfile
+     and brew/<profile>.Brewfile. GUI casks install on macOS, skipped on Linux.
   2. Apply common and profile configuration (symlinks, user-level defaults)
   3. Optional extras picked from a checkbox menu — filtered by profile; anything
      that needs sudo/admin says so in its label and only runs if you select it
@@ -140,7 +140,7 @@ main() {
     run_step "Oh My Zsh (shell framework)"                       install_oh_my_zsh
     # Outside run_step so the warning stays visible
     warn_about_source_builds
-    run_step "Apps and CLI tools from .brewfile"                 install_packages
+    run_step "Apps and CLI tools from brew/ ($DOTFILES_PROFILE)" install_packages
     run_step "Node.js via NVM"                                   setup_nodejs
 
     ui_header "Step 2/4 — configuration ($DOTFILES_PROFILE)"
